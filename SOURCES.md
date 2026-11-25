@@ -3276,3 +3276,40 @@ the chapter, so the base was cut.
   photos face the direction of travel, back photos the opposite;
   detail photos carry no direction. See
   `data/assets/flags-report-batch3.md`.
+
+## Drawn layers — user-drawn lines and polygons (added 2026-11-25)
+
+- **What:** Lines and polygons a map visitor draws on the map with
+  the Leaflet-Geoman toolbar (Line, Polygon, Edit, Delete), in a
+  "Your layers" panel group ("My drawings", OFF by default).
+- **References:** Leaflet-Geoman Free v2.20.6, vendored in
+  `site/leaflet-geoman.js` + `site/leaflet-geoman.css` (no CDN);
+  implementation in `site/draw.js`; strategy in
+  `docs/drawing-layers-strategy-2026-11-25.md`.
+- **Interpretation method:** there is none — the geometry is whatever
+  the drawer drew, by hand, over the aerial photography and the
+  other layers. Drawn features are **user-drawn, unverified, not
+  chapter data**: they carry `source: "drawn"`, a name, the drawer's
+  initials only (never a full name or contact details), an optional
+  note, and created/updated dates. They are stored in the drawer's
+  own browser (IndexedDB, `itm-draw`), never in the repo and never
+  shared. Export (GeoJSON / GPX / KML) is generated in the browser
+  from the stored GeoJSON; coordinates are rounded to 6 decimals
+  (~11 cm). GPX has no polygon type, so a polygon exports as a
+  closed track (first point repeated at the end) with a warning
+  shown at export time. A file import (.geojson) loads as a
+  temporary layer and is only kept if the user saves it into local
+  storage.
+- **Snapping:** on by default, with a toggle in the panel. Geoman
+  snaps to top-level map layers only and the trail lives inside
+  LayerGroups, so while a draw is active the viewer adds invisible
+  snap lines copying the visible trail geometry (chapter trail,
+  statewide line, inventoried tracks, Arrowhead corridor boundary)
+  and removes them when the draw ends. Parcels are deliberately
+  excluded from snapping.
+- **Fences:** a drawn feature must never carry parcel-owner names,
+  taxpayer data, adopter full names, or contact details — the name /
+  initials / notes fields are the only free text. Geoman runs in
+  opt-in mode (`L.PM.optIn = true`), so its edit and delete tools
+  touch only drawn features; the trail and every other layer are
+  protected from accidental edits.

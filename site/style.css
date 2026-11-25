@@ -2703,3 +2703,59 @@ body.present .pop-zoom-hint { font-size: 0.9rem; }
   color: var(--ink-soft);
   margin: 2px 0 0;
 }
+
+/* --- Drawn layers, Phase 1 (Nov 25, 2026): controls under the
+   "My drawings" toggle, the name prompt modal, and the popup
+   buttons. Indent matches .land-extra (26px). --- */
+.draw-extra { padding: 2px 4px 8px 26px; font-size: 0.85rem; }
+.draw-extra p { margin: 2px 0 6px; }
+.draw-hint { color: var(--ink-soft); }
+.draw-snap { display: flex; align-items: center; gap: 6px;
+  padding: 2px 0; cursor: pointer; }
+.draw-count-row { display: flex; gap: 8px; align-items: baseline;
+  flex-wrap: wrap; margin: 2px 0 6px; }
+.draw-warn { color: #92400e; font-size: 0.8rem; }
+.draw-edit-banner { margin: 2px 0 6px; padding: 4px 6px;
+  background: #fdf2f8; border: 1px solid #d946ef; border-radius: 4px; }
+.draw-btn-row { margin: 4px 0; display: flex; gap: 4px;
+  align-items: center; flex-wrap: wrap; }
+.draw-btn-label { color: var(--ink-soft); }
+.draw-extra button, .draw-pop-btn {
+  font: inherit; font-size: 0.85rem; cursor: pointer;
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--ink-soft); border-radius: 4px;
+  padding: 2px 8px; }
+.draw-extra button:hover, .draw-pop-btn:hover {
+  background: var(--paper-hover); }
+.draw-extra button:disabled { opacity: 0.45; cursor: default; }
+.draw-note { color: var(--ink-soft); font-size: 0.8rem; }
+.draw-temp-row { margin: 6px 0 2px; padding: 4px 6px;
+  border: 1px solid var(--ink-soft); border-radius: 4px; }
+.draw-temp-label { display: flex; align-items: center; gap: 6px;
+  cursor: pointer; }
+.draw-temp-name { font-weight: 600; }
+.draw-temp-count { color: var(--ink-soft); }
+.draw-temp-close { margin-left: auto; }
+/* Name prompt modal (draw.js). */
+.draw-modal { position: fixed; inset: 0; z-index: 2000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex; align-items: center; justify-content: center; }
+.draw-modal[hidden] { display: none; }
+.draw-modal-card { background: var(--paper); color: var(--ink);
+  border-radius: 8px; padding: 16px 18px; width: min(92vw, 380px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35); }
+.draw-modal-card h2 { margin: 0 0 10px; font-size: 1.1rem; }
+.draw-modal-card label { display: block; margin: 8px 0;
+  font-size: 0.9rem; }
+.draw-modal-hint { color: var(--ink-soft); font-size: 0.8rem; }
+.draw-modal-card input[type="text"],
+.draw-modal-card textarea { display: block; width: 100%;
+  box-sizing: border-box; margin-top: 3px; padding: 5px 7px;
+  font: inherit; border: 1px solid var(--ink-soft);
+  border-radius: 4px; background: var(--paper); color: var(--ink); }
+.draw-modal-actions { margin-top: 12px; display: flex; gap: 8px; }
+.draw-modal-save { font-weight: 600; }
+.draw-modal-note { color: var(--ink-soft); font-size: 0.8rem;
+  margin: 10px 0 0; }
+/* Drawn-feature popup buttons reuse .pop-actions spacing. */
+.leaflet-popup-content .pop-actions .draw-pop-btn { margin-right: 6px; }

@@ -9808,6 +9808,29 @@ var LAYERS = [
       });
     },
   },
+  {
+    /* Drawn layers (Phase 1, Nov 25, 2026 — strategy
+       docs/drawing-layers-strategy-2026-11-25.md §6): the user's
+       own lines and polygons, drawn in the browser with the
+       Leaflet-Geoman toolbar and stored in IndexedDB — never in
+       the repo, never shared. noFetch: the group is built live by
+       site/draw.js, which also owns the toolbar, the name/author
+       prompt, the export buttons and the import picker. build()
+       delegates to ITMDraw; if a share link switched this layer on
+       before draw.js loaded, build returns a plain empty group and
+       draw.js adopts it on init. Magenta #d946ef: the OHM dirt-bike
+       layer already uses magenta #c51b8a, so this is a different
+       magenta. OFF by default. */
+    id: "drawn-local", label: "My drawings",
+    title: "Lines and polygons you draw on this map — stored in " +
+      "this browser only, never shared",
+    noFetch: true, onByDefault: false, group: "Your layers",
+    swatch: { kind: "line", color: "#d946ef" },
+    build: function () {
+      if (window.ITMDraw) return window.ITMDraw.localLayerGroup();
+      return L.layerGroup();
+    },
+  },
 ];
 
 /* The site copy of the inventory lives at site/data/assets.geojson.
@@ -10048,7 +10071,8 @@ function writeShareHash() {
    order; the PANEL order is this list, so a def's group decides
    where its toggle lands, not its position in the array. */
 var PANEL_GROUPS = ["The trail", "Road walk", "ITM inventory", "Agency Maps",
-                    "Other trails", "The land", "Land ownership", "Around the trail"];
+                    "Other trails", "The land", "Land ownership", "Around the trail",
+                    "Your layers"];
 LAYERS.forEach(function (def) {
   def.layer = null;
   def.loading = false;
@@ -10111,7 +10135,7 @@ LAYERS.forEach(function (def) {
 });
 /* Phase 2: lay the toggles out in panel (task) order. */
 var GROUP_PULLDOWNS = ["The trail", "Road walk", "ITM inventory", "Agency Maps", "Other trails", "The land",
-  "Land ownership", "Around the trail"]; /* Paul, Nov 13, 2026 — these groups are
+  "Land ownership", "Around the trail", "Your layers"]; /* Paul, Nov 13, 2026 — these groups are
   pull-downs: a disclosure on the heading, the layers hidden
   until opened. (The trail + Land ownership first; ITM inventory
   + The land added the same day; Around the trail added Nov 16,
