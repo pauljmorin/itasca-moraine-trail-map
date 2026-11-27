@@ -1,8 +1,9 @@
 /* itm-save — the save service for the Itasca Moraine trail map.
    One Worker, several endpoints. /classify ships first (Paul, Nov 12,
-   2026); /ask (Ask the trail Q&A, Nov 13, 2026); /report, /adopt
-   and /pin are stubs for later — each is one more endpoint on this
-   same Worker, not another build.
+   2026); /ask (Ask the trail Q&A, Nov 13, 2026); /draw (hand-drawn
+   layers, Nov 27, 2026); /report, /adopt and /pin are stubs for
+   later — each is one more endpoint on this same Worker, not
+   another build.
 
    The map is a static site, so it cannot write to GitHub on its own.
    This Worker holds the GitHub login server-side (the secret
@@ -57,6 +58,11 @@
 var REPO = "pauljmorin/itasca-moraine-trail-map";
 var GEOJSON_PATH = "site/data/assets.geojson";
 var QUEUE_PATH = "data/ask-queue.json";
+var DRAWN_DIR = "site/data/drawn";
+var DRAWN_INDEX_PATH = DRAWN_DIR + "/index.json";
+var DRAWN_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+var DRAWN_PROP_KEYS = ["id", "name", "author", "layer", "created",
+  "updated", "source", "notes", "rev"];
 var ALLOWED_ORIGINS = ["https://pauljmorin.github.io"];
 var ASSET_TYPES = ["BN", "BO", "BR", "BW", "CP", "CS", "KI", "LT",
                    "PK", "PO", "RG", "SG", "SH", "UN", "WT"];
@@ -377,6 +383,537 @@ async function handleClassify(body, env, origin) {
   }
   return json(200, { ok: true, serial: serial,
     commit: (committed.commit || {}).sha || null }, origin);
+}
+
+/* --------------------------------------------------- Drawn layers */
+
+/* POST /draw — hand-drawn layers, one GeoJSON file per layer under
+   site/data/drawn/<slug>.geojson, with the manifest at
+   site/data/drawn/index.json ({version: 1, layers: [{slug, name,
+   created, updated}]}). Ops in body.op: create-layer {slug, name},
+   add {slug, feature}, update {slug, featureId, feature, baseRev},
+   delete {slug, featureId}. There is deliberately NO delete-layer
+   op: a stray layer is one file for the owner to delete on GitHub.
+   Writes use the same GitHub-commit pattern as /classify, with the
+   2-attempt sha-conflict retry from queueUnanswered. */
+
+function drawnLayerPath(slug) {
+  return DRAWN_DIR + "/" + slug + ".geojson";
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function exactKeys(obj, keys) {
+  var ks = Object.keys(obj);
+  if (ks.length !== keys.length) return false;
+  for (var i = 0; i < keys.length; i++) {
+    if (ks.indexOf(keys[i]) === -1) return false;
+  }
+  return true;
+}
+
+function isDateString(s) {
+  if (typeof s !== "string") return false;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  var y = parseInt(m[1], 10);
+  var mo = parseInt(m[2], 10);
+  var d = parseInt(m[3], 10);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  var dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 &&
+    dt.getUTCDate() === d;
+}
+
+function roundCoord(n) {
+  var r = Math.round(n * 1e6) / 1e6;
+  return r === 0 ? 0 : r;
+}
+
+function validPosition(pos) {
+  if (!Array.isArray(pos) || (pos.length !== 2 && pos.length !== 3)) {
+    return false;
+  }
+  for (var i = 0; i < pos.length; i++) {
+    if (typeof pos[i] !== "number" || !isFinite(pos[i])) return false;
+  }
+  return true;
+}
+
+function roundPosition(pos) {
+  var out = [];
+  for (var i = 0; i < pos.length; i++) out.push(roundCoord(pos[i]));
+  return out;
+}
+
+/* Validate a geometry and return its coordinates rounded to 6
+   decimals, or { error }. Only LineString and Polygon pass. */
+function validateDrawnGeometry(geom) {
+  if (!geom || typeof geom !== "object" || Array.isArray(geom)) {
+    return { error: "geometry must be an object." };
+  }
+  if (!exactKeys(geom, ["type", "coordinates"])) {
+    return { error: "geometry must have exactly type and coordinates." };
+  }
+  if (geom.type === "LineString") {
+    if (!Array.isArray(geom.coordinates) ||
+        geom.coordinates.length < 2) {
+      return { error: "LineString needs at least 2 positions." };
+    }
+    var line = [];
+    for (var i = 0; i < geom.coordinates.length; i++) {
+      if (!validPosition(geom.coordinates[i])) {
+        return { error: "LineString positions must be arrays of " +
+          "finite numbers." };
+      }
+      line.push(roundPosition(geom.coordinates[i]));
+    }
+    return { coordinates: line };
+  }
+  if (geom.type === "Polygon") {
+    if (!Array.isArray(geom.coordinates) ||
+        geom.coordinates.length < 1) {
+      return { error: "Polygon needs at least 1 ring." };
+    }
+    var rings = [];
+    for (var r = 0; r < geom.coordinates.length; r++) {
+      var ring = geom.coordinates[r];
+      if (!Array.isArray(ring) || ring.length < 4) {
+        return { error: "Polygon rings need at least 4 positions." };
+      }
+      var rounded = [];
+      for (var j = 0; j < ring.length; j++) {
+        if (!validPosition(ring[j])) {
+          return { error: "Polygon positions must be arrays of " +
+            "finite numbers." };
+        }
+        rounded.push(roundPosition(ring[j]));
+      }
+      var first = rounded[0];
+      var last = rounded[rounded.length - 1];
+      if (JSON.stringify(first) !== JSON.stringify(last)) {
+        return { error: "Polygon rings must be closed (first " +
+          "position equals last)." };
+      }
+      rings.push(rounded);
+    }
+    return { coordinates: rings };
+  }
+  return { error: "geometry.type must be LineString or Polygon." };
+}
+
+/* Validate a drawn feature. Returns { feature } — a normalized
+   copy with coordinates rounded to 6 decimals — or { error }.
+   The properties allowlist IS the privacy fence: no parcel-owner
+   names, taxpayer data, or contact details can pass, because no
+   field for them exists. */
+function validateDrawnFeature(input, slug) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { error: "feature must be an object." };
+  }
+  if (!exactKeys(input, ["type", "geometry", "properties"])) {
+    return { error: "feature must have exactly type, geometry and " +
+      "properties." };
+  }
+  if (input.type !== "Feature") {
+    return { error: "feature.type must be \"Feature\"." };
+  }
+  var geom = validateDrawnGeometry(input.geometry);
+  if (geom.error) return { error: geom.error };
+  var props = input.properties;
+  if (!props || typeof props !== "object" || Array.isArray(props)) {
+    return { error: "properties must be an object." };
+  }
+  var keys = Object.keys(props);
+  for (var i = 0; i < keys.length; i++) {
+    if (DRAWN_PROP_KEYS.indexOf(keys[i]) === -1) {
+      return { error: "properties must not contain \"" + keys[i] +
+        "\"." };
+    }
+  }
+  if (props.id !== undefined && typeof props.id !== "string") {
+    return { error: "id must be a string." };
+  }
+  if (typeof props.id === "string" && props.id.length === 0) {
+    return { error: "id must not be empty." };
+  }
+  if (typeof props.name !== "string" ||
+      props.name.trim().length === 0 || props.name.length > 80) {
+    return { error: "name must be 1-80 characters." };
+  }
+  if (props.author !== undefined &&
+      (typeof props.author !== "string" || props.author.length > 8)) {
+    return { error: "author must be 0-8 characters." };
+  }
+  if (props.layer !== undefined &&
+      (typeof props.layer !== "string" || props.layer !== slug)) {
+    return { error: "layer must be \"" + slug + "\"." };
+  }
+  if (props.source !== undefined && props.source !== "drawn") {
+    return { error: "source must be \"drawn\"." };
+  }
+  if (props.created !== undefined && !isDateString(props.created)) {
+    return { error: "created must be YYYY-MM-DD." };
+  }
+  if (props.updated !== undefined && !isDateString(props.updated)) {
+    return { error: "updated must be YYYY-MM-DD." };
+  }
+  if (props.notes !== undefined &&
+      (typeof props.notes !== "string" || props.notes.length > 500)) {
+    return { error: "notes must be 0-500 characters." };
+  }
+  if (props.rev !== undefined &&
+      (!Number.isInteger(props.rev) || props.rev < 1)) {
+    return { error: "rev must be an integer of at least 1." };
+  }
+  var out = {
+    type: "Feature",
+    geometry: { type: input.geometry.type,
+      coordinates: geom.coordinates },
+    properties: {},
+  };
+  for (var k = 0; k < keys.length; k++) {
+    out.properties[keys[k]] = props[keys[k]];
+  }
+  return { feature: out };
+}
+
+function findDrawnFeature(data, featureId) {
+  var feats = (data && Array.isArray(data.features))
+    ? data.features : [];
+  for (var i = 0; i < feats.length; i++) {
+    if ((feats[i].properties || {}).id === featureId) return i;
+  }
+  return -1;
+}
+
+/* create-layer: make the empty layer file, then append the manifest
+   entry with the 2-attempt sha-conflict retry. */
+async function drawCreateLayer(token, slug, name, origin) {
+  var today = todayStr();
+  var read;
+  try {
+    read = await readRepoJson(token, DRAWN_INDEX_PATH);
+  } catch (e) {
+    return json(500, { ok: false, error: e.message }, origin);
+  }
+  var manifest = read.data;
+  if (!manifest || !Array.isArray(manifest.layers)) {
+    manifest = { version: 1, layers: [] };
+  }
+  for (var i = 0; i < manifest.layers.length; i++) {
+    if (manifest.layers[i].slug === slug) {
+      return json(409, { ok: false,
+        error: "Drawn layer " + slug + " already exists." }, origin);
+    }
+  }
+  /* A layer file with no manifest entry (e.g. the manifest was
+     edited by hand) is the same conflict — never overwrite it. */
+  var layerRead;
+  try {
+    layerRead = await readRepoJson(token, drawnLayerPath(slug));
+  } catch (e) {
+    return json(500, { ok: false, error: e.message }, origin);
+  }
+  if (layerRead.data) {
+    return json(409, { ok: false,
+      error: "Drawn layer " + slug + " already exists." }, origin);
+  }
+  try {
+    await writeRepoJson(token, drawnLayerPath(slug), null,
+      { type: "FeatureCollection", features: [] },
+      "Draw " + slug + ": create layer " + name);
+  } catch (e) {
+    return json(500, { ok: false, error: e.message }, origin);
+  }
+  for (var attempt = 0; attempt < 2; attempt++) {
+    try {
+      read = await readRepoJson(token, DRAWN_INDEX_PATH);
+    } catch (e) {
+      return json(500, { ok: false, error: e.message }, origin);
+    }
+    manifest = read.data;
+    if (!manifest || !Array.isArray(manifest.layers)) {
+      manifest = { version: 1, layers: [] };
+    }
+    var exists = false;
+    for (var j = 0; j < manifest.layers.length; j++) {
+      if (manifest.layers[j].slug === slug) { exists = true; break; }
+    }
+    if (exists) {
+      /* Another create landed first; the layer file is already
+         there, so the layer exists either way. */
+      return json(409, { ok: false,
+        error: "Drawn layer " + slug + " already exists." }, origin);
+    }
+    manifest.layers.push({ slug: slug, name: name,
+      created: today, updated: today });
+    try {
+      await writeRepoJson(token, DRAWN_INDEX_PATH, read.sha, manifest,
+        "Draw " + slug + ": create layer " + name);
+      return json(200, { ok: true, slug: slug, name: name }, origin);
+    } catch (e) {
+      if (attempt === 0 && /409|sha/i.test(e.message)) continue;
+      return json(500, { ok: false, error: e.message }, origin);
+    }
+  }
+  return json(500, { ok: false,
+    error: "GitHub write failed (sha conflict)." }, origin);
+}
+
+/* add: append a validated feature, stamping id/rev/updated/layer/
+   source. The layer file is the only write; the manifest is
+   untouched (it tracks layers, not features). */
+async function drawAdd(token, slug, input, origin) {
+  var today = todayStr();
+  var read;
+  try {
+    read = await readRepoJson(token, drawnLayerPath(slug));
+  } catch (e) {
+    return json(500, { ok: false, error: e.message }, origin);
+  }
+  if (!read.data) {
+    return json(404, { ok: false,
+      error: "No drawn layer " + slug + "." }, origin);
+  }
+  var checked = validateDrawnFeature(input, slug);
+  if (checked.error) {
+    return json(400, { ok: false, error: checked.error }, origin);
+  }
+  var feature = checked.feature;
+  var p = feature.properties;
+  p.id = (typeof p.id === "string" && p.id.length > 0)
+    ? p.id : crypto.randomUUID();
+  p.rev = 1;
+  p.updated = today;
+  if (!p.created) p.created = today;
+  if (typeof p.author !== "string") p.author = "";
+  if (typeof p.notes !== "string") p.notes = "";
+  p.layer = slug;
+  p.source = "drawn";
+  for (var attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      try {
+        read = await readRepoJson(token, drawnLayerPath(slug));
+      } catch (e) {
+        return json(500, { ok: false, error: e.message }, origin);
+      }
+      if (!read.data) {
+        return json(404, { ok: false,
+          error: "No drawn layer " + slug + "." }, origin);
+      }
+    }
+    var data = read.data;
+    if (!Array.isArray(data.features)) data.features = [];
+    if (findDrawnFeature(data, p.id) !== -1) {
+      /* The first write landed and only its response was lost. */
+      return json(200, { ok: true, feature: feature }, origin);
+    }
+    data.features.push(feature);
+    try {
+      await writeRepoJson(token, drawnLayerPath(slug), read.sha, data,
+        "Draw " + slug + ": add " + p.name);
+      return json(200, { ok: true, feature: feature }, origin);
+    } catch (e) {
+      if (attempt === 0 && /409|sha/i.test(e.message)) continue;
+      return json(500, { ok: false, error: e.message }, origin);
+    }
+  }
+  return json(500, { ok: false,
+    error: "GitHub write failed (sha conflict)." }, origin);
+}
+
+/* update: optimistic concurrency on rev — the stored rev must
+   equal baseRev, else 409 "someone else saved — reload". The
+   stored id and created date are kept; rev bumps by one. */
+async function drawUpdate(token, slug, featureId, input, baseRev,
+    origin) {
+  var today = todayStr();
+  var read;
+  try {
+    read = await readRepoJson(token, drawnLayerPath(slug));
+  } catch (e) {
+    return json(500, { ok: false, error: e.message }, origin);
+  }
+  if (!read.data) {
+    return json(404, { ok: false,
+      error: "No drawn layer " + slug + "." }, origin);
+  }
+  var idx = findDrawnFeature(read.data, featureId);
+  if (idx === -1) {
+    return json(404, { ok: false,
+      error: "No feature " + featureId + " in layer " + slug + "." },
+      origin);
+  }
+  var storedRev = (read.data.features[idx].properties || {}).rev;
+  if (storedRev !== baseRev) {
+    return json(409, { ok: false,
+      error: "someone else saved — reload" }, origin);
+  }
+  var checked = validateDrawnFeature(input, slug);
+  if (checked.error) {
+    return json(400, { ok: false, error: checked.error }, origin);
+  }
+  var incoming = checked.feature;
+  if (typeof incoming.properties.id === "string" &&
+      incoming.properties.id !== featureId) {
+    return json(400, { ok: false,
+      error: "feature id does not match featureId." }, origin);
+  }
+  for (var attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      try {
+        read = await readRepoJson(token, drawnLayerPath(slug));
+      } catch (e) {
+        return json(500, { ok: false, error: e.message }, origin);
+      }
+      if (!read.data) {
+        return json(404, { ok: false,
+          error: "No drawn layer " + slug + "." }, origin);
+      }
+      idx = findDrawnFeature(read.data, featureId);
+      if (idx === -1) {
+        return json(404, { ok: false,
+          error: "No feature " + featureId + " in layer " + slug +
+            "." }, origin);
+      }
+      storedRev = (read.data.features[idx].properties || {}).rev;
+      if (storedRev === baseRev + 1 &&
+          JSON.stringify(read.data.features[idx]) ===
+          JSON.stringify(incoming)) {
+        /* The first write landed and only its response was lost. */
+        return json(200, { ok: true,
+          feature: read.data.features[idx] }, origin);
+      }
+      if (storedRev !== baseRev) {
+        return json(409, { ok: false,
+          error: "someone else saved — reload" }, origin);
+      }
+    }
+    var stored = read.data.features[idx];
+    var p = incoming.properties;
+    p.id = featureId;
+    p.rev = baseRev + 1;
+    p.updated = today;
+    p.created = (stored.properties || {}).created || p.created || today;
+    p.layer = slug;
+    p.source = "drawn";
+    if (typeof p.author !== "string") p.author = "";
+    if (typeof p.notes !== "string") p.notes = "";
+    read.data.features[idx] = incoming;
+    try {
+      await writeRepoJson(token, drawnLayerPath(slug), read.sha,
+        read.data, "Draw " + slug + ": update " + p.name);
+      return json(200, { ok: true, feature: incoming }, origin);
+    } catch (e) {
+      if (attempt === 0 && /409|sha/i.test(e.message)) continue;
+      return json(500, { ok: false, error: e.message }, origin);
+    }
+  }
+  return json(500, { ok: false,
+    error: "GitHub write failed (sha conflict)." }, origin);
+}
+
+/* delete: remove the feature by id. */
+async function drawDelete(token, slug, featureId, origin) {
+  for (var attempt = 0; attempt < 2; attempt++) {
+    var read;
+    try {
+      read = await readRepoJson(token, drawnLayerPath(slug));
+    } catch (e) {
+      return json(500, { ok: false, error: e.message }, origin);
+    }
+    if (!read.data) {
+      return json(404, { ok: false,
+        error: "No drawn layer " + slug + "." }, origin);
+    }
+    var data = read.data;
+    var idx = findDrawnFeature(data, featureId);
+    if (idx === -1) {
+      if (attempt > 0) {
+        /* The first delete landed and only its response was lost. */
+        return json(200, { ok: true }, origin);
+      }
+      return json(404, { ok: false,
+        error: "No feature " + featureId + " in layer " + slug + "." },
+        origin);
+    }
+    var name = (data.features[idx].properties || {}).name || featureId;
+    data.features.splice(idx, 1);
+    try {
+      await writeRepoJson(token, drawnLayerPath(slug), read.sha, data,
+        "Draw " + slug + ": delete " + name);
+      return json(200, { ok: true }, origin);
+    } catch (e) {
+      if (attempt === 0 && /409|sha/i.test(e.message)) continue;
+      return json(500, { ok: false, error: e.message }, origin);
+    }
+  }
+  return json(500, { ok: false,
+    error: "GitHub write failed (sha conflict)." }, origin);
+}
+
+/* POST /draw — dispatch on body.op. Field validation first, then
+   the token check (same order and same 500 as handleClassify). */
+async function handleDraw(body, env, origin) {
+  if (!body || typeof body !== "object") {
+    return json(400, { ok: false, error: "Expected a JSON body." }, origin);
+  }
+  var op = body.op;
+  if (op !== "create-layer" && op !== "add" && op !== "update" &&
+      op !== "delete") {
+    return json(400, { ok: false,
+      error: "op must be create-layer, add, update or delete." },
+      origin);
+  }
+  var slug = body.slug;
+  if (typeof slug !== "string" || !DRAWN_SLUG_RE.test(slug)) {
+    return json(400, { ok: false,
+      error: "slug must be 2-64 lowercase letters, digits or " +
+        "hyphens, starting with a letter or digit." }, origin);
+  }
+  if (op === "create-layer") {
+    if (typeof body.name !== "string" ||
+        body.name.trim().length === 0 || body.name.length > 80) {
+      return json(400, { ok: false,
+        error: "name must be 1-80 characters." }, origin);
+    }
+  }
+  if (op === "add" || op === "update") {
+    if (!body.feature || typeof body.feature !== "object") {
+      return json(400, { ok: false, error: "feature is required." },
+        origin);
+    }
+  }
+  if (op === "update" || op === "delete") {
+    if (typeof body.featureId !== "string" ||
+        body.featureId.length === 0) {
+      return json(400, { ok: false, error: "featureId is required." },
+        origin);
+    }
+  }
+  if (op === "update" && !Number.isInteger(body.baseRev)) {
+    return json(400, { ok: false,
+      error: "baseRev must be an integer." }, origin);
+  }
+  if (!env.GITHUB_TOKEN) {
+    return json(500, { ok: false,
+      error: "GITHUB_TOKEN not configured on the Worker." }, origin);
+  }
+  var token = env.GITHUB_TOKEN;
+  if (op === "create-layer") {
+    return drawCreateLayer(token, slug, body.name, origin);
+  }
+  if (op === "add") {
+    return drawAdd(token, slug, body.feature, origin);
+  }
+  if (op === "update") {
+    return drawUpdate(token, slug, body.featureId, body.feature,
+      body.baseRev, origin);
+  }
+  return drawDelete(token, slug, body.featureId, origin);
 }
 
 /* ------------------------------------------------------- Ask the trail */
@@ -1162,6 +1699,9 @@ export default {
     if (url.pathname === "/classify") {
       return handleClassify(body, env, origin);
     }
+    if (url.pathname === "/draw") {
+      return handleDraw(body, env, origin);
+    }
     if (url.pathname === "/ask") {
       return handleAsk(body, env, origin, ip);
     }
@@ -1172,7 +1712,8 @@ export default {
       return handleSpeak(body, env, origin, ip);
     }
     /* Stubs (Paul, Nov 12): same Worker, same GitHub login, one more
-       endpoint each when the chapter is ready for them. */
+       endpoint each when the chapter is ready for them. /draw went
+       live Nov 27, 2026. */
     if (url.pathname === "/report") return notImplemented("report", origin);
     if (url.pathname === "/adopt") return notImplemented("adopt", origin);
     if (url.pathname === "/pin") return notImplemented("pin", origin);
