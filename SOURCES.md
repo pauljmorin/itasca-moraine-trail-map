@@ -3313,3 +3313,22 @@ the chapter, so the base was cut.
   opt-in mode (`L.PM.optIn = true`), so its edit and delete tools
   touch only drawn features; the trail and every other layer are
   protected from accidental edits.
+- **Shared layers (added 2026-11-27, Phase 2):** named layers anyone
+  can create from the panel ("Create a shared layer"), stored as
+  `site/data/drawn/<slug>.geojson` plus a manifest
+  `site/data/drawn/index.json`, one file per layer. Each manifest
+  entry registers a `LAYERS` def (`drawn-<slug>`, "Your layers",
+  OFF by default) the same way the panel builder does, so the
+  layer gets a toggle, a share-hash token, and lazy loading. Writes
+  go through the itm-save Worker (`POST /draw`: per-feature add /
+  update / delete, plus create-layer) — the same Worker and
+  `GITHUB_TOKEN` as `/classify`, no new service or secret. An
+  update carries the feature's `baseRev`; a 409 means someone else
+  saved first, and the viewer says so and reloads the layer file
+  fresh. A shared feature is visible to everyone who opens the map
+  (off by default); its popup says so and names the layer. The
+  draw-target selector ("Draw new lines into:") routes new
+  features to "My drawings" (this browser) or a shared layer. The
+  same method and fences apply: user-drawn, unverified, not
+  chapter data; initials only (8 characters max); no contact
+  details; no per-layer export buttons in this phase.
