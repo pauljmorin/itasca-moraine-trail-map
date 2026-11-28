@@ -1125,16 +1125,55 @@ function imageryDateFor(def) {
   }
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
+/* Corner date readout (Paul, Nov 25, 2026; extended Nov 28,
+   2026 — date/season by the source): one line per active
+   time-stamped source in the map's bottom-right corner. The
+   imagery base names its source ("Sentinel-2: to 9 Nov 2026",
+   "Aerial: Jun–Sep 2025"); the live fire layers add their own
+   lines while they are on. Every date is measured — the
+   imagery date from the base's metadata or the chosen scene,
+   the fire count and as-of from the live fetch — never
+   invented. */
 function showImageryDate() {
   if (!imageryDateEl) return;
+  var lines = [];
   var d = currentBase && imageryDateFor(currentBase);
   if (d) {
-    imageryDateEl.textContent = "Imagery: " + d;
-    imageryDateEl.style.display = "";
-  } else {
+    var src = isSentinel2(currentBase) ? "Sentinel-2" :
+      (isAerialMenu(currentBase) ? "Aerial" : "Imagery");
+    lines.push(src + ": " + d);
+  }
+  if (typeof LAYERS !== "undefined") {
+    var fd = layerById("fireincidents");
+    if (fd && fd.box && fd.box.checked) {
+      var count = fireCount === null ? "loading…" :
+        (fireCount === 0 ? "none in corridor" :
+          fireCount + (fireCount === 1 ? " fire" : " fires") +
+          " in corridor");
+      lines.push("Wildfire incidents: " + count +
+        (fireAsOfMs ? " · live " + s2DateLabel(fireAsOfMs) : ""));
+    }
+    var fv = layerById("firehotspots-viirs");
+    if (fv && fv.box && fv.box.checked) {
+      lines.push("Fire hotspots (VIIRS, 375 m): latest day");
+    }
+    var fm = layerById("firehotspots-modis");
+    if (fm && fm.box && fm.box.checked) {
+      lines.push("Fire hotspots (MODIS, 1 km): latest day");
+    }
+  }
+  if (!lines.length) {
     imageryDateEl.textContent = "";
     imageryDateEl.style.display = "none";
+    return;
   }
+  imageryDateEl.innerHTML = "";
+  lines.forEach(function (t) {
+    var div = document.createElement("div");
+    div.textContent = t;
+    imageryDateEl.appendChild(div);
+  });
+  imageryDateEl.style.display = "";
 }
 /* Sentinel-2 scene-date selector (Paul, Nov 25, 2026): the
    selector lives below the satellite render menu and shows
@@ -2704,6 +2743,16 @@ var SRC_CHIPPEWA_PLAN = "https://apps.fs.usda.gov/arcx/rest/services/" +
    exposed by the service. */
 var SRC_NWI = "https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/" +
   "rest/services/USA_Wetlands/FeatureServer/0";
+/* Wildfire real-time feeds (Paul, Nov 28, 2026): NIFC WFIGS
+   current perimeters + incident points (IRWIN, public ArcGIS
+   REST, no key) and NASA GIBS thermal-anomaly WMS tiles
+   (VIIRS NOAA-20 + MODIS Combined, no key). Verified live
+   Nov 28, 2026 — see docs/fire-layers-2026-11-28.md. */
+var SRC_WFIGS_PERIM = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0";
+var SRC_WFIGS_INC = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0";
+var SRC_GIBS = "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi";
 function popSourceLine(url, label) {
   return "<p class='pop-source'>Source: <a href='" + url +
     "' target='_blank' rel='noopener'>" + esc(label) + "</a></p>";
@@ -6581,6 +6630,210 @@ function cleanShoulderNote(note) {
   return out || null;
 }
 
+/* ------------------------------------------------- wildfire feeds
+   Real-time feeds (Paul, Nov 28, 2026): NIFC WFIGS current
+   perimeters + incident points, and NASA thermal-anomaly
+   hotspots (VIIRS + MODIS). They live under "The land" in a
+   "Real-time feeds" subgroup — live data, not basemaps — off
+   by default, lazy (nothing fetches until the box is first
+   checked), re-fetched every time the incidents box is
+   checked. Verified live Nov 28, 2026; the full record is
+   docs/fire-layers-2026-11-28.md. */
+/* FIRMS MAP_KEY (free, https://firms.modaps.eosdis.nasa.gov/
+   mapserver/wms-info/#firms-mapkey): leave empty — DO NOT
+   register an Earthdata account for Paul; that is his hand
+   when he wants it. Empty serves the hotspot toggles from
+   NASA GIBS (no key, latest day); set, they serve FIRMS WMS
+   (fires_viirs_24 / fires_modis_24, live 24-hour). The FIRMS
+   path is untested — no key on file. */
+var FIRMS_MAP_KEY = "";
+/* Corridor bbox for the WFIGS clip (lon/lat): the chapter
+   corridor envelope per data-sources.html (lon -95.6 to -93.9,
+   lat 46.9 to 47.4) plus ~0.3° margin. */
+var FIRE_BBOX = { xmin: -95.9, ymin: 46.7, xmax: -93.9, ymax: 47.5 };
+var WFIGS_PERIM_URL = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0";
+var WFIGS_INC_URL = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0";
+var GIBS_WMS_URL = "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi";
+/* VIIRS is NOAA-20, NOT Suomi NPP: SNPP's GIBS feed ends
+   2026-11-02 (measured Nov 28, 2026 — TIME probes after
+   Nov 2 fail server-side); NOAA-20/21 are current to today.
+   MODIS Combined is Terra + Aqua in one layer. */
+var GIBS_VIIRS_LAYER = "VIIRS_NOAA20_Thermal_Anomalies_375m_All";
+var GIBS_MODIS_LAYER = "MODIS_Combined_Thermal_Anomalies_All";
+/* WFIGS refresh state, read by showImageryDate: count of
+   incidents in the corridor and when they were fetched. */
+var fireCount = null, fireAsOfMs = null, fireFetchSeq = 0;
+function fireTypeLabel(cat) {
+  if (cat === "WF") return "Wildfire";
+  if (cat === "RX") return "Prescribed fire";
+  return cat || null;
+}
+function firePerimPopup(f) {
+  var p = f.properties || {};
+  return popKicker("Wildfire incident") + "<h3>" +
+    esc(p.poly_IncidentName || "Unnamed fire") + "</h3>" + kvTable([
+    ["Type", fireTypeLabel(p.attr_IncidentTypeCategory)],
+    ["Acres", p.poly_GISAcres != null ?
+      Math.round(p.poly_GISAcres).toLocaleString("en-US") : null],
+    ["Contained", p.attr_PercentContained != null ?
+      p.attr_PercentContained + "%" : null],
+    ["Discovered", p.attr_FireDiscoveryDateTime ?
+      s2DateLabel(p.attr_FireDiscoveryDateTime) : null],
+    ["Perimeter current as of", p.poly_DateCurrent ?
+      s2DateLabel(p.poly_DateCurrent) : null],
+    ["County", p.attr_POOCounty ?
+      p.attr_POOCounty + ", " + (p.attr_POOState || "") : null],
+  ]) + "<p class='pop-note'>Perimeter is the best available " +
+    "outline, not a survey — not every fire has one.</p>" +
+    popSourceLine(SRC_WFIGS_PERIM,
+      "NIFC WFIGS — Current Interagency Perimeters") +
+    popDataLink("wildfire");
+}
+function fireIncidentPopup(f) {
+  var p = f.properties || {};
+  return popKicker("Wildfire incident") + "<h3>" +
+    esc(p.IncidentName || "Unnamed fire") + "</h3>" + kvTable([
+    ["Type", fireTypeLabel(p.IncidentTypeCategory)],
+    ["Size", p.IncidentSize != null ?
+      Math.round(p.IncidentSize).toLocaleString("en-US") + " acres" : null],
+    ["Contained", p.PercentContained != null ?
+      p.PercentContained + "%" : null],
+    ["Discovered", p.FireDiscoveryDateTime ?
+      s2DateLabel(p.FireDiscoveryDateTime) : null],
+    ["County", p.POOCounty ?
+      p.POOCounty + ", " + (p.POOState || "") : null],
+  ]) + "<p class='pop-note'>No perimeter published for this " +
+    "incident yet — the point is its reported location.</p>" +
+    popSourceLine(SRC_WFIGS_INC,
+      "NIFC WFIGS — Current Incident Locations") +
+    popDataLink("wildfire");
+}
+/* Re-fetch the WFIGS feed into the incidents layer group.
+   Called on every toggle-on (see ensureLayer's refresh hook),
+   so the map never serves a stale first fetch. Points are
+   only the incidents with no perimeter (matched on the IRWIN
+   id), so a fire never draws twice. A superseded fetch — the
+   box toggled twice fast — drops its result, it never
+   overwrites the newer one. */
+function refreshFireIncidents(def) {
+  var seq = ++fireFetchSeq;
+  fireCount = null; fireAsOfMs = null;
+  if (def.errEl) def.errEl.hidden = true;
+  setStatus("Loading Wildfire incidents…");
+  showImageryDate();
+  var geo = encodeURIComponent(JSON.stringify({
+    xmin: FIRE_BBOX.xmin, ymin: FIRE_BBOX.ymin,
+    xmax: FIRE_BBOX.xmax, ymax: FIRE_BBOX.ymax,
+    spatialReference: { wkid: 4326 } }));
+  var common = "&geometry=" + geo +
+    "&geometryType=esriGeometryEnvelope" +
+    "&spatialRel=esriSpatialRelIntersects&f=geojson";
+  var perimQ = WFIGS_PERIM_URL + "/query?where=1%3D1" + common +
+    "&outFields=" + encodeURIComponent("poly_IncidentName," +
+    "poly_GISAcres,poly_DateCurrent,attr_PercentContained," +
+    "attr_FireDiscoveryDateTime,attr_IncidentTypeCategory," +
+    "attr_POOState,attr_POOCounty,poly_IRWINID");
+  var incQ = WFIGS_INC_URL + "/query?where=1%3D1" + common +
+    "&outFields=" + encodeURIComponent("IncidentName," +
+    "IncidentSize,PercentContained,FireDiscoveryDateTime," +
+    "IncidentTypeCategory,POOState,POOCounty,IrwinID");
+  Promise.all([
+    fetch(perimQ).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }),
+    fetch(incQ).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }),
+  ]).then(function (res) {
+    if (seq !== fireFetchSeq) return;
+    var perims = res[0] || {}, incs = res[1] || {};
+    var seen = {};
+    (perims.features || []).forEach(function (f) {
+      var id = (f.properties || {}).poly_IRWINID;
+      if (id) seen[id] = true;
+    });
+    var points = (incs.features || []).filter(function (f) {
+      var id = (f.properties || {}).IrwinID;
+      return !id || !seen[id];
+    });
+    var group = def.layer;
+    group.clearLayers();
+    var n = 0;
+    if ((perims.features || []).length) {
+      group.addLayer(L.geoJSON(perims, {
+        renderer: canvasFor(),
+        style: {
+          color: "#dc2626", weight: 2,
+          fillColor: "#dc2626", fillOpacity: 0.15,
+        },
+        onEachFeature: function (f, l) {
+          bindPop(l, firePerimPopup(f));
+        },
+      }));
+      n += perims.features.length;
+    }
+    if (points.length) {
+      group.addLayer(L.geoJSON(
+        { type: "FeatureCollection", features: points }, {
+          renderer: canvasFor(),
+          pointToLayer: function (f, ll) {
+            return L.circleMarker(ll, {
+              radius: 6, color: "#ffffff", weight: 1.5,
+              fillColor: "#dc2626", fillOpacity: 0.9,
+            });
+          },
+          onEachFeature: function (f, l) {
+            bindPop(l, fireIncidentPopup(f));
+          },
+        }));
+      n += points.length;
+    }
+    fireCount = n; fireAsOfMs = Date.now();
+    setStatus("");
+    showImageryDate();
+  }).catch(function (err) {
+    if (seq !== fireFetchSeq) return;
+    setStatus("");
+    if (def.errEl) {
+      def.errEl.textContent = "Could not load Wildfire " +
+        "incidents (" + err.message + ").";
+      def.errEl.hidden = false;
+    }
+    if (def.box) def.box.checked = false;
+    if (def.layer) map.removeLayer(def.layer);
+    showImageryDate();
+  });
+}
+/* Hotspot tile layer: FIRMS WMS when a key is set, else GIBS
+   WMS (latest day, no key). zIndex 500 inside the tile pane
+   keeps the dots above any basemap, whichever base is chosen. */
+function hotspotLayer(sensor) {
+  if (FIRMS_MAP_KEY) {
+    return L.tileLayer.wms(
+      "https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/" +
+      FIRMS_MAP_KEY + "/", {
+        layers: sensor === "viirs" ? "fires_viirs_24" : "fires_modis_24",
+        format: "image/png", transparent: true, opacity: 0.9,
+        attribution: "NASA FIRMS", zIndex: 500,
+      });
+  }
+  return L.tileLayer.wms(GIBS_WMS_URL, {
+    layers: sensor === "viirs" ? GIBS_VIIRS_LAYER : GIBS_MODIS_LAYER,
+    styles: "size5", format: "image/png", transparent: true,
+    opacity: 0.9, attribution: "NASA GIBS", zIndex: 500,
+  });
+}
+/* Hotspot refresh on toggle-on: fresh tiles (no stale cache)
+   and the corner chip re-read. */
+function refreshHotspot(def) {
+  if (def.layer && def.layer.redraw) def.layer.redraw();
+  showImageryDate();
+}
+
 var LAYERS = [
   {
     /* NCT — all Minnesota (Paul, Nov 13, 2026 — "get the trail in
@@ -7758,6 +8011,59 @@ var LAYERS = [
       });
       return group;
     },
+  },
+  {
+    /* Wildfire incidents, live (Paul, Nov 28, 2026 — real-time
+       feeds under "The land"): NIFC WFIGS current perimeters +
+       incident points (IRWIN), clipped to the corridor bbox and
+       re-fetched every time the box is checked — the service
+       refreshes about every 5 minutes. OFF by default and LAZY:
+       nothing fetches until the box is first checked. Points
+       are only the incidents with no perimeter, so a fire never
+       draws twice. Verified live Nov 28, 2026 (28 perimeters /
+       265 incidents nationwide that day; 0 in the corridor —
+       the honest empty state, shown in the corner chip). */
+    id: "fireincidents", label: "Wildfire incidents (live)",
+    title: "Current wildfires and prescribed fires near the trail — NIFC WFIGS (IRWIN), refreshed each time you turn it on. Perimeters don't exist for every fire; points mark the rest.",
+    noFetch: true, onByDefault: false, group: "The land", subgroup: "Real-time feeds",
+    swatch: { kind: "fill", color: "#dc2626", border: "#7f1d1d" },
+    build: function () { return L.layerGroup(); },
+    refresh: refreshFireIncidents,
+    panelExtra: function (label) {
+      var note = document.createElement("div");
+      note.className = "key-note";
+      note.textContent = "Source: NIFC WFIGS via IRWIN — live. " +
+        "Not every fire has a perimeter; points mark the rest.";
+      label.parentNode.insertBefore(note, label.nextSibling);
+    },
+  },
+  {
+    /* Fire hotspots — VIIRS (Paul, Nov 28, 2026): heat
+       detections from the VIIRS satellite (NOAA-20), latest
+       day, via NASA GIBS — no key. A dot is a 375 m pixel
+       with detected heat, not a fire of that size, and heat is
+       not a confirmed fire. Set FIRMS_MAP_KEY (above) to serve
+       live 24-hour FIRMS data instead. */
+    id: "firehotspots-viirs", label: "Fire hotspots — VIIRS (375 m)",
+    title: "Heat detections from VIIRS (NOAA-20), latest day — heat, not confirmed fires. A dot is a 375 m pixel with detected heat, not a fire of that size.",
+    noFetch: true, onByDefault: false, group: "The land", subgroup: "Real-time feeds",
+    swatch: { kind: "pin", color: "#ea580c" },
+    build: function () { return hotspotLayer("viirs"); },
+    refresh: refreshHotspot,
+  },
+  {
+    /* Fire hotspots — MODIS (Paul, Nov 28, 2026): heat
+       detections from MODIS (Terra + Aqua combined), latest
+       day, via NASA GIBS — no key. Coarser than VIIRS (1 km
+       pixels) but the archive runs back to 2000 and Terra/Aqua
+       pass at different times, so it adds coverage. Same
+       FIRMS_MAP_KEY upgrade as VIIRS. */
+    id: "firehotspots-modis", label: "Fire hotspots — MODIS (1 km)",
+    title: "Heat detections from MODIS (Terra + Aqua combined), latest day — heat, not confirmed fires. Each pixel is 1 km: a dot marks heat somewhere in that square, not a 1 km fire.",
+    noFetch: true, onByDefault: false, group: "The land", subgroup: "Real-time feeds",
+    swatch: { kind: "pin", color: "#ea580c" },
+    build: function () { return hotspotLayer("modis"); },
+    refresh: refreshHotspot,
   },
   {
     /* Cass County FIM (forest inventory) stands, current,
@@ -10152,6 +10458,7 @@ LAYERS.forEach(function (def) {
   box.addEventListener("change", function () {
     if (box.checked) { ensureLayer(def, true); }
     else if (def.layer) { map.removeLayer(def.layer); }
+    showImageryDate(); /* the corner chip lists live-layer dates too */
     if (def.id === "treeheight") updatePresentKey();
     /* No cross-toggle mirroring: Adoption segment ends are
        controlled only by their own checkbox (Nov 11, 2026). */
@@ -10437,6 +10744,10 @@ var requestedView = null;
 function ensureLayer(def, announce) {
   if (def.enabled === false) return;
   if (def.layer) {
+    /* Live layers re-fetch on every toggle-on (Nov 28, 2026 —
+       the WFIGS fire feed): a def with a `refresh` re-reads its
+       source instead of serving the first fetch forever. */
+    if (def.refresh) { try { def.refresh(def); } catch (e) {} }
     def.layer.addTo(map);
     if (def.gate) def.gate();
     return;
@@ -10447,6 +10758,7 @@ function ensureLayer(def, announce) {
     /* Built from live objects, not a file (the Tree height
        overlay is two tile layers, not GeoJSON). */
     def.layer = def.build(null);
+    if (def.refresh) { try { def.refresh(def); } catch (e) {} }
     if (def.box && def.box.checked) def.layer.addTo(map);
     def.loading = false;
     if (def.errEl) def.errEl.hidden = true;
@@ -10578,7 +10890,7 @@ function assertDrawOrder() {
        other "The land" fills, after easements, before access. */
     ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-stn", "gov-owned", "logfim",
      "logpast", "logplanned", "easements", "wetlands-nwi", "foresthealth",
-     "invasives", "chippewa-plan", "access",
+     "invasives", "chippewa-plan", "fireincidents", "access",
      "roads", "nctasheets",
      "dnr-waboose", "dnr-burntside-bear-island", "dnr-grand-portage-sf",
      "dnr-remer", "dnr-white-earth", "dnr-itasca-summer",
@@ -10598,7 +10910,8 @@ function assertDrawOrder() {
      "places",
      "alerts", "chapterplaces", "campsites-arrowhead", "campsites-stn",
      "dnr-campgrounds", "nbi-bridges",
-     "roadwalk-speeds", "roadwalk-crashes", "shoulder-points", "assets"].forEach(function (id) {
+     "roadwalk-speeds", "roadwalk-crashes", "shoulder-points", "assets",
+     "firehotspots-viirs", "firehotspots-modis"].forEach(function (id) {
       var d = layerById(id);
       if (!d || !d.layer || !map.hasLayer(d.layer)) return;
       if (d.layer.bringToFront) { d.layer.bringToFront(); return; }
