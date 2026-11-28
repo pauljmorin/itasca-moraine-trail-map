@@ -298,6 +298,14 @@ pulled.
   `data/parcels/parcels-corridor.geojson` with `source_county` and
   `source_dataset` fields distinguishing it. Pulled 2026-11-10 by
   the same script. Working view only, same privacy rule.
+- **Coverage check (2026-11-28):** the merged file covers the
+  whole chapter trail — 1,038 parcels across Becker (288), Cass
+  (305), Clearwater (80) and Hubbard (365) against 119.09 miles
+  of trail, with 0.00 miles lacking a parcel within 100 m (the
+  only residuals are two sub-200-ft slivers in Hubbard, digitising
+  offsets). No parcel-coverage-gaps layer: nothing to draw. The
+  check is `scripts/check_parcel_coverage.py`; the full
+  measurement is `docs/parcel-gaps-404-fix-2026-11-28.md`.
 
 ### Arrowhead reroute corridor parcels (added 2026-11-18, Paul)
 
