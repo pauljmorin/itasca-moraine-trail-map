@@ -1795,7 +1795,11 @@ neither mileage reckoning above.
   geometry and 1 unparsed Cowardin code were skipped at clip time.
   (6) Do NOT use the county `wetlands.zip` (46.4 MB, 2017 vintage)
   — flagged STALE in the Nov 11 useful-layers doc.
-- **Use here:** `site/data/wetlands-nwi-minnesota.geojson`, layer
+- **Use here:** `site/data/wetlands-nwi-minnesota-1/-2/-3.geojson`
+  (chunks of `wetlands-nwi-minnesota.geojson`, split Nov 28, 2026 —
+  the single 50 MB file exceeds Cloudflare's 25 MB direct-upload
+  limit, so the preview fell back to index.html for it; see
+  `docs/wetlands-snow-split-2026-11-28.md`), layer
   "wetlands-nwi" ("Wetlands (NWI) — trail routing", subgroup
   "Wetlands + soils", group "The land", OFF by default, LAZY).
   Style `wetlandStyle`: MAYBE amber fill (#f59e0b, 0.35) with a

@@ -7247,7 +7247,12 @@ var LAYERS = [
     id: "snow", label: "Snowmobile trails",
     title: "Minnesota DNR snowmobile trails — 191 systems, " +
       "23,151 GIS miles, full state",
-    file: "data/motorized-snow.geojson",
+    /* Chunks 1–2 of the snowmobile file (Nov 28, 2026): the single
+       36 MB file exceeds Cloudflare's 25 MB direct-upload limit,
+       so the preview fell back to index.html for it. The two
+       chunks merge into one FeatureCollection before build. */
+    files: ["data/motorized-snow-1.geojson",
+            "data/motorized-snow-2.geojson"],
     onByDefault: false, group: "Other trails",
     swatch: { kind: "line", color: "#67a9cf" },
     build: function (gj) {
@@ -8212,7 +8217,13 @@ var LAYERS = [
     id: "wetlands-nwi", label: "Wetlands (NWI) — trail routing",
     subgroup: "Wetlands + soils",
     title: "National Wetlands Inventory along the whole Minnesota trail, classified for trail routing. Amber dashed fill = MAYBE — short crossing only (bog bridge, boardwalk, turnpike or puncheon, by water regime). Solid red fill = NO-GO — avoid (open water, large bog, perennial riverine). Screening only: NWI is not a delineation.",
-    file: "data/wetlands-nwi-minnesota.geojson",
+    /* Chunks 1–3 of the wetlands file (Nov 28, 2026): the single
+       50 MB file exceeds Cloudflare's 25 MB direct-upload limit,
+       so the preview fell back to index.html for it. The three
+       chunks merge into one FeatureCollection before build. */
+    files: ["data/wetlands-nwi-minnesota-1.geojson",
+            "data/wetlands-nwi-minnesota-2.geojson",
+            "data/wetlands-nwi-minnesota-3.geojson"],
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
       color: "#f59e0b",
@@ -10766,12 +10777,38 @@ function ensureLayer(def, announce) {
     return;
   }
   if (announce) setStatus("Loading " + def.label + "…");
-  fetch(def.file)
-    .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    })
-    .then(function (gj) {
+  /* A def with `files` loads several chunks and merges them into
+     one FeatureCollection before build (Nov 28, 2026 — the
+     wetlands + snowmobile files exceed Cloudflare's 25 MB
+     direct-upload limit, so the preview serves the index.html
+     fallback for the single file; the chunks are each under it).
+     A fetch that returns HTML instead of JSON (the preview's
+     fallback for a missing or oversize asset) says so plainly
+     instead of surfacing the raw parse error. */
+  var fileList = def.files || [def.file];
+  Promise.all(fileList.map(function (u) {
+    return fetch(u)
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      })
+      .then(function (t) {
+        if (/^\s*</.test(t)) {
+          throw new Error("not available on this preview — try the live site");
+        }
+        return JSON.parse(t);
+      });
+  }))
+    .then(function (parts) {
+      var gj = parts[0];
+      if (parts.length > 1) {
+        var feats = [];
+        parts.forEach(function (p) {
+          feats.push.apply(feats, p.features || []);
+        });
+        gj = { type: "FeatureCollection", features: feats };
+        if (parts[0].metadata) gj.metadata = parts[0].metadata;
+      }
       def.layer = def.build(gj);
       if (def.box && def.box.checked) def.layer.addTo(map);
       if (def.gate) def.gate();
