@@ -718,15 +718,15 @@ var mnCanopyHeight = L.tileLayer(
    snowmobile emphasis in step (the old Leaflet layers control
    and its baselayerchange handler are gone). */
 var BASES = [
-  { name: "Topo (OpenTopoMap)", code: "topo", label: "Topo",
+  { name: "Topo (OpenTopoMap)", code: "topo", label: "Topo (OpenTopoMap)",
     layer: topo },
   /* Streets and Trails sit under Topo (Paul, Nov 13, 2026):
      they are the street-level working maps, so they read as
      sub-choices of Topo (indented, subChoice) rather than
      separate top-level bases. */
-  { name: "Streets (OSM)", code: "streets", label: "Streets",
+  { name: "Streets (OSM)", code: "streets", label: "Streets (OSM)",
     layer: osm, subChoice: true },
-  { name: "Trails (CyclOSM)", code: "trails", label: "Trails",
+  { name: "Trails (CyclOSM)", code: "trails", label: "Trails (CyclOSM)",
     sub: "CyclOSM", layer: cyclosm, subChoice: true },
   { name: "Outdoors (Mapbox)", code: "mapbox", label: "Mapbox Outdoors",
     sub: "Mapbox", layer: mapboxOutdoors, subChoice: true },
@@ -757,91 +757,91 @@ var BASES = [
      not the release date — see the Wayback comment above. The
      2018, 2020 and 2024 releases are unmeasured, so those three
      labels still show the release year. */
-  { name: "Aerial 2025 (Dec)", code: "aerial-2025", label: "Aerial 2024",
+  { name: "Aerial 2025 (Dec)", code: "aerial-2025", label: "Aerial 2024 photos (Dec 2025 release)",
     sub: "Esri Wayback snapshot", layer: esriWayback2025,
     meta: "Esri Wayback release 2025-12-18 · photos taken 2024 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2025 (summer)", code: "aerial-2025-naip", label: "Aerial 2025 (summer)",
     sub: "NAIP", layer: mnAerial2025,
     meta: "USDA NAIP via MnGeo · summer 2025 · 60 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2025 (summer, infrared)", code: "aerial-2025-summer-cir", label: "Aerial 2025 (summer)",
+  { name: "Aerial 2025 (summer, infrared)", code: "aerial-2025-summer-cir", label: "Aerial 2025 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2025,
     meta: "USDA NAIP via MnGeo · summer 2025 · 60 cm · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2024 (Dec)", code: "aerial-2024", label: "Aerial 2024 (Dec)",
+  { name: "Aerial 2024 (Dec)", code: "aerial-2024", label: "Aerial 2024 (Dec 2024 release)",
     sub: "Esri Wayback snapshot", layer: esriWayback2024,
     meta: "Esri Wayback release 2024-12-12 · capture year unmeasured — label shows release year · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2023 (Dec)", code: "aerial-2023", label: "Aerial 2019",
+  { name: "Aerial 2023 (Dec)", code: "aerial-2023", label: "Aerial 2019 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2023,
     meta: "Esri Wayback release 2023-12-07 · photos taken 2019 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2023 (summer)", code: "aerial-2023-naip", label: "Aerial 2023 (summer)",
     sub: "NAIP", layer: mnAerial2023,
     meta: "USDA NAIP via MnGeo · summer 2023 · 30 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2023 (summer, infrared)", code: "aerial-2023-summer-cir", label: "Aerial 2023 (summer)",
+  { name: "Aerial 2023 (summer, infrared)", code: "aerial-2023-summer-cir", label: "Aerial 2023 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2023,
     meta: "USDA NAIP via MnGeo · summer 2023 · 30 cm · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2022 (Dec)", code: "aerial-2022", label: "Aerial 2021",
+  { name: "Aerial 2022 (Dec)", code: "aerial-2022", label: "Aerial 2021 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2022,
     meta: "Esri Wayback release 2022-12-14 · photos taken 2021 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2021 (Dec)", code: "aerial-2021", label: "Aerial 2017–19",
+  { name: "Aerial 2021 (Dec)", code: "aerial-2021", label: "Aerial 2017–19 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2021,
     meta: "Esri Wayback release 2021-12-21 · photos taken 2017–19 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2021 (summer)", code: "aerial-2021-naip", label: "Aerial 2021 (summer)",
     sub: "NAIP", layer: mnAerial2021,
     meta: "USDA NAIP via MnGeo · summer–fall 2021 · 60 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2021 (summer, infrared)", code: "aerial-2021-summer-cir", label: "Aerial 2021 (summer)",
+  { name: "Aerial 2021 (summer, infrared)", code: "aerial-2021-summer-cir", label: "Aerial 2021 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2021,
     meta: "USDA NAIP via MnGeo · summer–fall 2021 · 60 cm · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2020 (Dec)", code: "aerial-2020", label: "Aerial 2020 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2020,
     meta: "Esri Wayback release 2020-12-16 · capture year unmeasured — label shows release year · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2019 (Dec)", code: "aerial-2019", label: "Aerial 2017",
+  { name: "Aerial 2019 (Dec)", code: "aerial-2019", label: "Aerial 2017 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2019,
     meta: "Esri Wayback release 2019-12-12 · photos taken 2017 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2019 (summer)", code: "aerial-2019-naip", label: "Aerial 2019 (summer)",
     sub: "NAIP", layer: mnAerial2019,
     meta: "USDA NAIP via MnGeo · summer 2019 · 60 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2019 (summer, infrared)", code: "aerial-2019-summer-cir", label: "Aerial 2019 (summer)",
+  { name: "Aerial 2019 (summer, infrared)", code: "aerial-2019-summer-cir", label: "Aerial 2019 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2019,
     meta: "USDA NAIP via MnGeo · summer 2019 · 60 cm · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2018 (Dec)", code: "aerial-2018", label: "Aerial 2018 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2018,
     meta: "Esri Wayback release 2018-12-14 · capture year unmeasured — label shows release year · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2018 (Itasca Co., infrared)", code: "aerial-2018-itasca-cir", label: "Aerial 2018 (Itasca Co.)",
+  { name: "Aerial 2018 (Itasca Co., infrared)", code: "aerial-2018-itasca-cir", label: "Aerial 2018 (Itasca Co., infrared)",
     sub: "Itasca Co. · 30 cm · CIR", layer: mnCir2018Itasca,
     meta: "Itasca County via MnGeo · 2018 · 30 cm (1 ft) · Itasca County only · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2017 (summer)", code: "aerial-2017-naip", label: "Aerial 2017 (summer)",
     sub: "NAIP", layer: mnAerial2017,
     meta: "USDA NAIP via MnGeo · summer 2017 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2017 (summer, infrared)", code: "aerial-2017-summer-cir", label: "Aerial 2017 (summer)",
+  { name: "Aerial 2017 (summer, infrared)", code: "aerial-2017-summer-cir", label: "Aerial 2017 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2017,
     meta: "USDA NAIP via MnGeo · summer 2017 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2015 (summer)", code: "aerial-2015-naip", label: "Aerial 2015 (summer)",
     sub: "NAIP", layer: mnAerial2015,
     meta: "USDA NAIP via MnGeo · summer 2015 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2015 (summer, infrared)", code: "aerial-2015-summer-cir", label: "Aerial 2015 (summer)",
+  { name: "Aerial 2015 (summer, infrared)", code: "aerial-2015-summer-cir", label: "Aerial 2015 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2015,
     meta: "USDA NAIP via MnGeo · summer 2015 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2014 (Dec)", code: "aerial-2014", label: "Aerial 1999",
+  { name: "Aerial 2014 (Dec)", code: "aerial-2014", label: "Aerial 1999 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2014,
     meta: "Esri Wayback release 2014-12-30 · photos taken 1999 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2013 (spring, leaf-off)", code: "aerial-2013-spring", label: "Aerial 2013 (spring, leaf-off)",
     sub: "MnGeo NW 50 cm · SAIP", layer: mnAerial2013Spring,
     meta: "MnGeo SAIP · spring 2013, leaf-off · 50 cm · NW Minnesota, patchy over the corridor · natural colour (RGB)" },
-  { name: "Aerial 2013 (spring, leaf-off, infrared)", code: "aerial-2013-spring-cir", label: "Aerial 2013 (spring, leaf-off)",
+  { name: "Aerial 2013 (spring, leaf-off, infrared)", code: "aerial-2013-spring-cir", label: "Aerial 2013 (spring, leaf-off, infrared)",
     sub: "SAIP · 50 cm · CIR", layer: mnCir2013Spring,
     meta: "MnGeo SAIP · spring 2013, leaf-off · 50 cm · NW Minnesota, patchy over the corridor · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2013 (summer)", code: "aerial-2013-naip", label: "Aerial 2013 (summer)",
     sub: "NAIP", layer: mnAerial2013,
     meta: "USDA NAIP via MnGeo · summer 2013 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2013 (summer, infrared)", code: "aerial-2013-summer-cir", label: "Aerial 2013 (summer)",
+  { name: "Aerial 2013 (summer, infrared)", code: "aerial-2013-summer-cir", label: "Aerial 2013 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2013,
     meta: "USDA NAIP via MnGeo · summer 2013 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2013 (north, infrared)", code: "aerial-2013-north-cir", label: "Aerial 2013 (north)",
+  { name: "Aerial 2013 (north, infrared)", code: "aerial-2013-north-cir", label: "Aerial 2013 (north, infrared)",
     sub: "MnGeo North · 30 cm · CIR", layer: mnCir2013North,
     meta: "MnGeo · 2013 · 30 cm (1 ft) · northern Minnesota, incl. Grand Rapids · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2012 (fall)", code: "aerial-2012-fall", label: "Aerial 2012 (fall)",
     sub: "MnGeo Central", layer: mnAerial2012Fall,
     meta: "MnGeo · fall 2012 · 50 cm · Central Minnesota · natural colour (RGB)" },
-  { name: "Aerial 2012 (fall, infrared)", code: "aerial-2012-fall-cir", label: "Aerial 2012 (fall)",
+  { name: "Aerial 2012 (fall, infrared)", code: "aerial-2012-fall-cir", label: "Aerial 2012 (fall, infrared)",
     sub: "MnGeo Central · 50 cm · CIR", layer: mnCir2012Fall,
     meta: "MnGeo · fall 2012 · 50 cm · Central Minnesota · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2010 (summer)", code: "aerial-2010-naip", label: "Aerial 2010 (summer)",
@@ -853,7 +853,7 @@ var BASES = [
   { name: "Aerial 2008 (summer)", code: "aerial-2008-naip", label: "Aerial 2008 (summer)",
     sub: "NAIP", layer: mnAerial2008,
     meta: "USDA NAIP via MnGeo · summer 2008 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2008 (summer, infrared)", code: "aerial-2008-summer-cir", label: "Aerial 2008 (summer)",
+  { name: "Aerial 2008 (summer, infrared)", code: "aerial-2008-summer-cir", label: "Aerial 2008 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2008,
     meta: "USDA NAIP via MnGeo · summer 2008 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2006 (summer/fall)", code: "aerial-2006", label: "Aerial 2006 (summer/fall)",
@@ -875,7 +875,7 @@ var BASES = [
        arrive. */
     date: "Jun–Sep 2025",
     meta: "Esri World Imagery (Maxar et al.) · captured Jun–Sep 2025 along the corridor (measured Nov 25 at 3 points; varies by location) · 0.31–0.5 m · worldwide · natural colour (RGB)" },
-  { name: "Aerial + Topo (NAIP 2023/25)", code: "aerial-topo", label: "Aerial + Topo",
+  { name: "Aerial + Topo (NAIP 2023/25)", code: "aerial-topo", label: "Aerial + Topo (NAIP 2023/25)",
     sub: "NAIP with topo labels", layer: usgsImageryTopo,
     date: "NAIP 2023/25",
     meta: "USGS The National Map (NAIP 2023/25) · 30–60 cm · statewide · natural colour (RGB) + topo labels" },
@@ -887,7 +887,7 @@ var BASES = [
      until Paul ranks them — reorder this block to re-rank.
      imagery: true keeps the label treatment setBase gives the
      "Aerial" bases. */
-  { name: "Sentinel-2 — Color Infrared", code: "s2-cir", label: "Sentinel-2 CIR",
+  { name: "Sentinel-2 — Color Infrared", code: "s2-cir", label: "Sentinel-2 Color Infrared",
     sub: "10 m · latest scene", layer: s2Cir, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · NIR–red–green false colour · healthy vegetation bright red" },
   { name: "Sentinel-2 — Agriculture", code: "s2-agriculture", label: "Sentinel-2 Agriculture",
@@ -902,7 +902,7 @@ var BASES = [
   { name: "Sentinel-2 — Geology", code: "s2-geology", label: "Sentinel-2 Geology",
     sub: "10 m · latest scene", layer: s2Geology, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · SWIR-2–SWIR-1–blue · rock and soil types" },
-  { name: "Sentinel-2 — Short-wave Infrared", code: "s2-swir", label: "Sentinel-2 SWIR",
+  { name: "Sentinel-2 — Short-wave Infrared", code: "s2-swir", label: "Sentinel-2 Short-wave Infrared",
     sub: "10 m · latest scene", layer: s2Swir, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · SWIR-2–SWIR-1–red · moisture and burn scars" },
   { name: "Sentinel-2 — Bathymetric", code: "s2-bathymetric", label: "Sentinel-2 Bathymetric",
@@ -917,9 +917,9 @@ var BASES = [
   { name: "Sentinel-2 — Water Index", code: "s2-ndwi", label: "Sentinel-2 Water Index",
     sub: "10 m · latest scene", layer: s2Ndwi, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · NDWI (green−NIR)/(green+NIR), greyscale · open water bright" },
-  { name: "USGS Topo 1:24k", code: "usgs", label: "USGS Topo",
+  { name: "USGS Topo 1:24k", code: "usgs", label: "USGS Topo 1:24k",
     sub: "1:24k quadrangles", layer: usgsTopo },
-  { name: "National Geographic (Esri)", code: "natgeo", label: "National Geographic",
+  { name: "National Geographic (Esri)", code: "natgeo", label: "National Geographic (Esri)",
     layer: esriNatGeo },
   /* White — no basemap (Paul, Nov 17, 2026; moved to the END of
      the list Nov 18, 2026, Paul): last in the list, so one tap
@@ -927,7 +927,7 @@ var BASES = [
      Topo stays the default (see currentBase below). The label is
      two lines like the other entries: "White" with the smaller
      unbolded sub "no base map", no hyphen. */
-  { name: "White — no basemap", code: "white", label: "White",
+  { name: "White — no basemap", code: "white", label: "White — no basemap",
     sub: "no base map", layer: whiteBase, white: true },
   /* Retired Nov 11, 2026 (design review §7): the two canopy
      bases are the Tree height overlay's source now, not
@@ -1437,7 +1437,12 @@ function baseByCode(code) {
        Mapbox") repeats the provider and truncates the closed
        menu to a stub — "Topo" reads where "OpenTopoMap"
        showed as "Op…". The provider stays credited in the
-       attribution line and the info panel. */
+       attribution line and the info panel. Labels lengthened
+       Nov 29, 2026 (Paul): infrared entries carry
+       ", infrared", the two 2024 Wayback Dec entries are
+       spelled out, base labels carry the provider — the year
+       numbers are unchanged (measured photo years; see the
+       aerial-year doc). */
     var c = cell("Basemap", "bg-base-select", "bg-cell-base");
     BASES.forEach(function (def) {
       if (!isPlainBase(def)) return;
