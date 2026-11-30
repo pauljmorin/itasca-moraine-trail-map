@@ -10386,19 +10386,27 @@ var shareHashReady = false; /* false until applyHash has run, so the
    any unlisted toggle at its default, so it accepts both the old
    long form and this compact form — old shared links keep
    working, and applying one normalizes it to the compact form
-   (applyHash calls writeShareHash at the end). v=/view=/base=
-   are unchanged. A defaultFrom layer ("boundaries", derived from
+   (applyHash calls writeShareHash at the end). Second pass
+   (Nov 30, 2026): v= dropped (the reader never looks at it),
+   base= dropped when it is the default topo, coordinates to
+   4 decimals (~11 m, plenty for a trail map). A defaultFrom layer ("boundaries", derived from
    "stretches") counts as at-default when it matches its source
    toggle's CURRENT state, because that is what the reader
    re-derives for an unlisted boundaries. */
 function writeShareHash() {
   if (!shareHashReady || !history.replaceState) return;
   var c = map.getCenter();
-  var parts = ["v=" + currentView,
-    "view=" + c.lat.toFixed(5) + "," + c.lng.toFixed(5) + "," +
-      map.getZoom(),
-    "base=" + (currentBase && currentBase.code ?
-      currentBase.code : "topo")];
+  /* Compact, second pass (Nov 30, 2026): v= is dropped — the reader
+     never looks at it — base= is dropped when it is the default
+     topo, and coordinates go to 4 decimals (~11 m, plenty for a
+     trail map). Old links with v=/base=/5 decimals still open:
+     the reader only acts on params that are present. */
+  var parts = [
+    "view=" + c.lat.toFixed(4) + "," + c.lng.toFixed(4) + "," +
+      map.getZoom()];
+  var baseCode = (currentBase && currentBase.code ?
+    currentBase.code : "topo");
+  if (baseCode !== "topo") parts.push("base=" + baseCode);
   var layerParts = [];
   LAYERS.forEach(function (def) {
     if (def.enabled === false || !def.box) return;
@@ -10608,14 +10616,18 @@ wireCanopyHover();
   if (showBtn) showBtn.addEventListener("click", function () {
     setPresent(false);
   });
-  /* Copy link (Paul, Nov 12, 2026): copies the current URL with
-     the up-to-date share hash, so the recipient opens exactly
-     this view. Clipboard API where it exists (https / localhost),
-     textarea + execCommand fallback for plain http. */
+  /* Copy link (Paul, Nov 12, 2026): copies the current view as a
+     link, so the recipient opens exactly this view. Clipboard API
+     where it exists (https / localhost), textarea + execCommand
+     fallback for plain http. Short form (Nov 30, 2026): the copied
+     URL uses the short canonical origin pauljmorin.github.io/itm/,
+     whose redirect forwards to this viewer and preserves the hash
+     — the same view on a shorter link, whichever address the
+     viewer itself was opened from. */
   var copyLinkBtn = document.getElementById("copy-link-btn");
   if (copyLinkBtn) copyLinkBtn.addEventListener("click", function () {
     writeShareHash(); /* the hash must carry the state as of now */
-    var url = location.href;
+    var url = "https://pauljmorin.github.io/itm/" + location.hash;
     function done(ok) {
       copyLinkBtn.textContent = ok ? "Copied" :
         "Copy failed — copy the address bar";
