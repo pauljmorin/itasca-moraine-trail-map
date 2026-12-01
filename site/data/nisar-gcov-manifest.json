@@ -1,0 +1,172 @@
+{
+  "product": "GCOV",
+  "layer_id": "nisar-gcov-rgb",
+  "tile_dir": "/home/hatch/workspace/itasca-trail-map/site/tiles/nisar-gcov-rgb/20261122-20261127",
+  "render": "rgb_hh_hv_ratio",
+  "render_doc": "R = HH backscatter (dB), G = HV backscatter (dB), B = HH/HV ratio (dB). Linear stretch: HH [-25, +5], HV [-35, -5], ratio [-15, +15], clamped to 0-255. Water reads near-black (low backscatter); wet/open ground reads pale; forest reads magenta-pink -- the same mapping as the ASF GCOV browse quicklooks.",
+  "corridor_mask": "site/data/nisar-corridor-mask.geojson",
+  "frames": [
+    {
+      "stack": "142_D_064",
+      "dates_validated": [
+        "20261022",
+        "20261103",
+        "20261115",
+        "20261127"
+      ],
+      "dates_provisional": [
+        "2026-06-24",
+        "2026-07-06",
+        "2026-07-18",
+        "2026-08-11",
+        "2026-08-23",
+        "2026-09-04",
+        "2026-09-16",
+        "2026-09-28",
+        "2026-10-10"
+      ],
+      "date": "20261127",
+      "title": "NISAR_L2_PR_GCOV_036_142_D_064_4005_DHDH_A_20261127T012142_20261127T012217_P05036_N_F_J_001",
+      "size_mb": 6946.4983739852905,
+      "https_url": "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_142_D_064_4005_DHDH_A_20261127T012142_20261127T012217_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_142_D_064_4005_DHDH_A_20261127T012142_20261127T012217_P05036_N_F_J_001.h5",
+      "s3_url": "s3://sds-n-cumulus-prod-nisar-products/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_142_D_064_4005_DHDH_A_20261127T012142_20261127T012217_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_142_D_064_4005_DHDH_A_20261127T012142_20261127T012217_P05036_N_F_J_001.h5",
+      "collection": "validated",
+      "local_path": "data/nisar/gcov/granules/NISAR_L2_PR_GCOV_036_142_D_064_4005_DHDH_A_20261127T012142_20261127T012217_P05036_N_F_J_001.h5"
+    },
+    {
+      "stack": "142_D_065",
+      "dates_validated": [
+        "20261022",
+        "20261103",
+        "20261115",
+        "20261127"
+      ],
+      "dates_provisional": [
+        "2026-06-24",
+        "2026-07-06",
+        "2026-07-18",
+        "2026-08-11",
+        "2026-08-23",
+        "2026-09-04",
+        "2026-09-16",
+        "2026-09-28",
+        "2026-10-10"
+      ],
+      "date": "20261127",
+      "title": "NISAR_L2_PR_GCOV_036_142_D_065_4005_DHDH_A_20261127T012216_20261127T012252_P05036_N_F_J_001",
+      "size_mb": 7099.388241767883,
+      "https_url": "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_142_D_065_4005_DHDH_A_20261127T012216_20261127T012252_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_142_D_065_4005_DHDH_A_20261127T012216_20261127T012252_P05036_N_F_J_001.h5",
+      "s3_url": "s3://sds-n-cumulus-prod-nisar-products/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_142_D_065_4005_DHDH_A_20261127T012216_20261127T012252_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_142_D_065_4005_DHDH_A_20261127T012216_20261127T012252_P05036_N_F_J_001.h5",
+      "collection": "validated",
+      "local_path": "data/nisar/gcov/granules/NISAR_L2_PR_GCOV_036_142_D_065_4005_DHDH_A_20261127T012216_20261127T012252_P05036_N_F_J_001.h5",
+      "covers_stn": true
+    },
+    {
+      "stack": "070_D_065",
+      "dates_validated": [
+        "20261029",
+        "20261110",
+        "20261122"
+      ],
+      "dates_provisional": [
+        "2026-06-19",
+        "2026-07-01",
+        "2026-07-13",
+        "2026-07-25",
+        "2026-08-18",
+        "2026-08-30",
+        "2026-09-11",
+        "2026-09-23",
+        "2026-10-05",
+        "2026-10-17"
+      ],
+      "date": "20261122",
+      "title": "NISAR_L2_PR_GCOV_036_070_D_065_4005_DHDH_A_20261122T013036_20261122T013111_P05036_N_F_J_001",
+      "size_mb": 6914.844374656677,
+      "https_url": "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_070_D_065_4005_DHDH_A_20261122T013036_20261122T013111_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_070_D_065_4005_DHDH_A_20261122T013036_20261122T013111_P05036_N_F_J_001.h5",
+      "s3_url": "s3://sds-n-cumulus-prod-nisar-products/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_070_D_065_4005_DHDH_A_20261122T013036_20261122T013111_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_070_D_065_4005_DHDH_A_20261122T013036_20261122T013111_P05036_N_F_J_001.h5",
+      "collection": "validated",
+      "local_path": "data/nisar/gcov/granules/NISAR_L2_PR_GCOV_036_070_D_065_4005_DHDH_A_20261122T013036_20261122T013111_P05036_N_F_J_001.h5"
+    }
+  ],
+  "status": "wired",
+  "collections_used": {
+    "142_D_064": "validated",
+    "142_D_065": "validated",
+    "070_D_065": "validated"
+  },
+  "dates_note": "Frames are on DIFFERENT dates -- this mosaic is NOT single-date. Earliest 20261122, latest 20261127.",
+  "date_set": "20261122-20261127",
+  "mosaic": "data/nisar/gcov/nisar-gcov-corridor-20261122-20261127.tif",
+  "native_pixel_m": 10.0,
+  "tile_count": 751,
+  "tile_mb": 63.0,
+  "zmin": 8,
+  "zmax": 13,
+  "stn_extension": {
+    "date": "20261127",
+    "frames_used": [
+      "142_D_065"
+    ],
+    "collection": "validated",
+    "strip_km2": 26.5,
+    "mask_area_km2": 7576.1,
+    "new_tiles": 22,
+    "filled_tiles": 9,
+    "mosaic": "data/nisar/gcov/nisar-gcov-corridor-20261122-20261127.tif",
+    "mask_backup": "data/nisar/gcov/nisar-corridor-mask-pre-stn.geojson",
+    "note": "STN strip (Star of the North trail, MN-84 north of Longville to Hwy 6 NE of Remer) covered from the already downloaded 142_D_065 granule (27 Nov 2026, validated). No new granule download was needed: 070_D_065 and 142_D_065 both cover 100% of the strip. Same date-set 20261122-20261127."
+  },
+  "brt_extension": {
+    "date_set": "20261120",
+    "trail": "Border Route Trail",
+    "status": "tiled",
+    "line_km": 74.145,
+    "gis_miles": 45.219,
+    "buffer_m": 250,
+    "mask_area_km2": 36.829,
+    "mask": "site/data/nisar-brt-mask.geojson",
+    "coverage_pct": 100.0,
+    "coverage_note": "Single descending frame 041_D_064 covers 100.00% of the 250 m buffer (intersection measured in EPSG:26915; uncovered 0.0000 km2).",
+    "frames": [
+      {
+        "stack": "041_D_064",
+        "dates_validated": [
+          "20261027",
+          "20261108",
+          "20261120"
+        ],
+        "dates_provisional": [
+          "2026-06-17",
+          "2026-06-29",
+          "2026-07-11",
+          "2026-07-23",
+          "2026-08-16",
+          "2026-09-09",
+          "2026-09-21",
+          "2026-10-03",
+          "2026-10-15"
+        ],
+        "date": "20261120",
+        "title": "NISAR_L2_PR_GCOV_036_041_D_064_4005_DHDH_A_20261120T011323_20261120T011354_P05036_N_F_J_001",
+        "size_mb": 5611.998019218445,
+        "https_url": "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_041_D_064_4005_DHDH_A_20261120T011323_20261120T011354_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_041_D_064_4005_DHDH_A_20261120T011323_20261120T011354_P05036_N_F_J_001.h5",
+        "s3_url": "s3://sds-n-cumulus-prod-nisar-products/NISAR_L2_GCOV_V1/NISAR_L2_PR_GCOV_036_041_D_064_4005_DHDH_A_20261120T011323_20261120T011354_P05036_N_F_J_001/NISAR_L2_PR_GCOV_036_041_D_064_4005_DHDH_A_20261120T011323_20261120T011354_P05036_N_F_J_001.h5",
+        "collection": "validated",
+        "local_path": "data/nisar/gcov/granules/NISAR_L2_PR_GCOV_036_041_D_064_4005_DHDH_A_20261120T011323_20261120T011354_P05036_N_F_J_001.h5",
+        "granule_deleted_after_processing": true
+      }
+    ],
+    "dates_note": "Single frame, single date 20261120.",
+    "mosaic": "data/nisar/gcov/nisar-gcov-brt-20261120.tif",
+    "clip": "data/nisar/gcov/041_D_064-20261120-rgb-clip.tif",
+    "tile_dir": "site/tiles/nisar-gcov-rgb/20261120",
+    "tile_count": 53,
+    "tile_mb": 0.9,
+    "zmin": 8,
+    "zmax": 13,
+    "native_pixel_m": 10.0,
+    "render": "rgb_hh_hv_ratio",
+    "wiring_owed": "Date selector: the app.js NISAR layer currently defaults to nisarDateSet 20261122-20261127. Exposing 20261120 needs the date selector (swap the <date-set> tile-URL segment + corner-chip date) -- separate wiring job, not done here. No app.js change in this build."
+  }
+}

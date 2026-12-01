@@ -1153,6 +1153,12 @@ function showImageryDate() {
       lines.push("Wildfire incidents: " + count +
         (fireAsOfMs ? " · live " + s2DateLabel(fireAsOfMs) : ""));
     }
+    var nn = layerById("nisar-gcov-rgb");
+    if (nn && nn.box && nn.box.checked) {
+      lines.push(nisarDateSet === "20261120" ?
+        "NISAR GCOV RGB: 20261120 (Border Route Trail, single frame 041_D_064)" :
+        "NISAR GCOV RGB: 20261122 to 20261127 (frames on different dates)");
+    }
     var fv = layerById("firehotspots-viirs");
     if (fv && fv.box && fv.box.checked) {
       lines.push("Fire hotspots (VIIRS, 375 m): latest day");
@@ -1183,6 +1189,51 @@ function showImageryDate() {
    day (see s2TimeWindow above), so the corner chip says
    "to <date>" — each tile shows its latest scene on or
    before the picked date, not a scene from that date itself. */
+/* NISAR date set (added by build_nisar_corridor.py --stage wire): the <date-set> segment of the nisar-gcov-rgb tile URL. */
+var nisarDateSet = "20261122-20261127";
+/* Layer titles per date set — the toggle row's tooltip is the def's
+   title, so the selector keeps it in step with the set on screen. */
+var NISAR_GCOV_TITLES = {
+  "20261122-20261127": "NASA-ISRO NISAR L-band GCOV backscatter, RGB (HH, HV, HH/HV) — corridor only, 250 m either side of the trail + the Arrowhead reroute + the Star of the North trail. Scenes 20261122 to 20261127 (frames on different dates). Full native resolution. Blend with the basemap (multiply) is a checkbox under the layer in the panel, on by default.",
+  "20261120": "NASA-ISRO NISAR L-band GCOV backscatter, RGB (HH, HV, HH/HV) — Border Route Trail only, 250 m either side of the filed line (74 km), single frame 041_D_064 on 20 Nov 2026, 53 tiles. Full native resolution. Blend with the basemap (multiply) is a checkbox under the layer in the panel, on by default.",
+};
+/* NISAR date-set helpers: rebuildNisarLayer drops the old tile layer
+   and builds a fresh one from the current date-set var, but only if
+   the toggle is on; nisarDateSelectRow adds the <select> under the
+   GCOV layer's toggle that drives it. The selector is always visible
+   (like the blend checkbox), not only while the layer is on — the
+   choice is remembered and applies when the layer is next switched
+   on. Not persisted in the share hash — the hash only tracks layer ids. */
+function rebuildNisarLayer(def) {
+  if (def.layer) { map.removeLayer(def.layer); def.layer = null; }
+  if (def.box && def.box.checked) ensureLayer(def, false);
+  showImageryDate();
+}
+function nisarDateSelectRow(label, afterEl, def, choices, current, titles, setVar) {
+  var row = document.createElement("label");
+  row.style.paddingLeft = "24px";
+  var sel = document.createElement("select");
+  sel.setAttribute("aria-label", def.label + " date set");
+  choices.forEach(function (c) {
+    var opt = document.createElement("option");
+    opt.value = c[0];
+    opt.textContent = c[1];
+    if (c[0] === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  row.appendChild(sel);
+  row.title = "Switch the date set for this layer. The layer re-renders; the corner chip and the layer title update to match.";
+  sel.addEventListener("change", function () {
+    setVar(sel.value);
+    if (titles && titles[sel.value]) {
+      def.title = titles[sel.value];
+      if (def._label) def._label.title = def.title;
+    }
+    rebuildNisarLayer(def);
+  });
+  label.parentNode.insertBefore(row, afterEl ? afterEl.nextSibling : label.nextSibling);
+  return row;
+}
 var s2DateWrapEl = null, s2DateSelectEl = null;
 var s2Date = null, s2DatesLoaded = false, s2DateValue = "";
 var S2_QUERY_BBOX = { xmin: -95.62, ymin: 46.93, xmax: -94.28, ymax: 47.19 };
@@ -8263,6 +8314,93 @@ var LAYERS = [
       label.parentNode.insertBefore(key, label.nextSibling);
     },
   },
+/* NISAR wiring (added by scripts/build_nisar_corridor.py --stage wire).
+   Layer id: nisar-gcov-rgb. Tiles: site/tiles/nisar-gcov-rgb/<date-set>/{z}/{x}/{y}.png
+   The date-set directory is the mosaic's dates, e.g. 20261110-20261115.
+   The date selector (Phase 2, 2026-12-01) swaps the <date-set>
+   segment the same way the Sentinel-2 selector swaps its time
+   window (see setS2Date): a <select> under the toggle in panelExtra,
+   the corner chip following via showImageryDate(). Default is the
+   corridor set 20261122-20261127; the second set is the Border
+   Route Trail, single frame 041_D_064, 20 Nov 2026 (53 tiles). */
+  {
+    id: "nisar-gcov-rgb", label: "NISAR GCOV RGB — wetland routing",
+    group: "Crossings & land", onByDefault: false,
+    title: "NASA-ISRO NISAR L-band GCOV backscatter, RGB (HH, HV, HH/HV) — corridor only, 250 m either side of the trail + the Arrowhead reroute + the Star of the North trail. Scenes 20261122 to 20261127 (frames on different dates). Full native resolution. Blend with the basemap (multiply) is a checkbox under the layer in the panel, on by default.",
+    file: null, noFetch: true,
+    swatch: { kind: "line", color: "#db2777" },
+    build: function () {
+      /* Dedicated pane, z-index 250: directly above the basemap
+         tiles (tilePane, 200) and below every vector overlay
+         (overlayPane, 400; markerPane, 600). A basemap switch
+         re-adds its tiles into tilePane, so it can never cover
+         this layer — before this pane the layer lived in
+         tilePane and a switch buried it (Paul, Nov 30: Bare
+         Earth MN LiDAR made it vanish; the checkbox stayed on,
+         the layer was covered, not removed). The strip can
+         multiply with the basemap — that is a panel toggle
+         (below), not the layer's rendering; transparent pixels
+         stay transparent either way and vector overlays above
+         are unaffected. */
+      if (!map.getPane("nisarGcovPane")) {
+        map.createPane("nisarGcovPane").style.zIndex = 250;
+      }
+      /* Blend is an option, not the rendering: read the panel
+         toggle (checked by default) every time the layer is
+         switched on, so the choice takes effect on re-enable
+         too. Multiply blends the strip with the basemap beneath
+         it (topo contours / hillshade show through); normal is
+         a plain overlay. */
+      var blendBox = document.getElementById("nisar-blend-toggle");
+      map.getPane("nisarGcovPane").style.mixBlendMode =
+        (blendBox && !blendBox.checked) ? "normal" : "multiply";
+      var layer = L.tileLayer("tiles/nisar-gcov-rgb/" + nisarDateSet +
+        "/{z}/{x}/{y}.png", {
+        pane: "nisarGcovPane",
+        minZoom: 8, maxZoom: 18, maxNativeZoom: 13, tms: false,
+        attribution: "NISAR: NASA / ISRO / ASF",
+      });
+      layer.on("add", showImageryDate);
+      layer.on("remove", showImageryDate);
+      return layer;
+    },
+    panelExtra: function (label) {
+      /* Blend toggle (Paul, Nov 30, 2026): multiply is an
+         OPTION, not the layer's rendering. Checked by default,
+         so the blended version is what he sees first. Applies
+         live while the layer is on (the pane is restyled
+         directly); the def's build() reads the box, so the
+         choice also takes effect the next time the layer is
+         switched on. Not persisted in the share hash — the
+         hash only tracks layer ids. */
+      var row = document.createElement("label");
+      row.style.paddingLeft = "24px";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = true;
+      box.id = "nisar-blend-toggle";
+      row.appendChild(box);
+      row.appendChild(document.createTextNode("Blend with basemap (multiply)"));
+      row.title = "Multiply the radar strip with the basemap so topo contours and hillshade show through. Uncheck for a plain overlay.";
+      box.addEventListener("change", function () {
+        var pane = map.getPane("nisarGcovPane");
+        if (pane) pane.style.mixBlendMode = box.checked ? "multiply" : "normal";
+      });
+      label.parentNode.insertBefore(row, label.nextSibling);
+      /* Date-set selector (Phase 2, 2026-12-01): corridor
+         20261122-20261127 by default, Border Route Trail 20261120
+         as the second set. */
+      var gcovDef = layerById("nisar-gcov-rgb");
+      if (gcovDef) {
+        nisarDateSelectRow(label, row, gcovDef, [
+          ["20261122-20261127", "22–27 Nov 2026 — Walker corridor"],
+          ["20261120", "20 Nov 2026 — Border Route Trail"],
+        ], nisarDateSet, NISAR_GCOV_TITLES, function (v) { nisarDateSet = v; });
+      }
+    },
+    popup: function () { return null; },
+  },
+
   {
     /* DNR forest health survey 2025 (Paul, Nov 13, 2026 — "Wire
        the three ready layers"): 123 polygons in the corridor
@@ -10441,7 +10579,7 @@ function writeShareHash() {
    order; the PANEL order is this list, so a def's group decides
    where its toggle lands, not its position in the array. */
 var PANEL_GROUPS = ["The trail", "Road walk", "ITM inventory", "Agency Maps",
-                    "Other trails", "The land", "Land ownership", "Around the trail"];
+                    "Other trails", "Crossings & land", "The land", "Land ownership", "Around the trail"];
 LAYERS.forEach(function (def) {
   def.layer = null;
   def.loading = false;
@@ -10504,7 +10642,7 @@ LAYERS.forEach(function (def) {
   if (box.checked) ensureLayer(def, false);
 });
 /* Phase 2: lay the toggles out in panel (task) order. */
-var GROUP_PULLDOWNS = ["The trail", "Road walk", "ITM inventory", "Agency Maps", "Other trails", "The land",
+var GROUP_PULLDOWNS = ["The trail", "Road walk", "ITM inventory", "Agency Maps", "Other trails", "Crossings & land", "The land",
   "Land ownership", "Around the trail"]; /* Paul, Nov 13, 2026 — these groups are
   pull-downs: a disclosure on the heading, the layers hidden
   until opened. (The trail + Land ownership first; ITM inventory
@@ -11065,6 +11203,9 @@ function legendHtml() {
   add("<span class='swatch fill' style='background:#be185d'></span>",
     "Tribal — reservation land");
   add("", "Private land — see Parcels (click a parcel for the owner)");
+  add("", "<strong>NISAR radar</strong>");
+  add("<span class='swatch fill' style='background:#4ade80'></span>",
+    "NISAR GCOV RGB — radar imagery along the trail corridor (Nov 22–27, 2026)");
   add(pin(COLORS.assetPin), "Asset pin (photo inventory)");
   /* Timber sales (Paul, Nov 16, 2026 — past / future only):
      one lime for every seller; a solid fill is examined for

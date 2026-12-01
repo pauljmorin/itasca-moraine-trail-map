@@ -3302,3 +3302,12 @@ the chapter, so the base was cut.
   photos face the direction of travel, back photos the opposite;
   detail photos carry no direction. See
   `data/assets/flags-report-batch3.md`.
+
+## NISAR radar layer — GCOV (added 2026-12-01)
+
+NASA-ISRO NISAR L-band, validated Level 2 product via ASF DAAC. The GCOV RGB layer is corridor-only (Walker stretch + Star of the North + Arrowhead reroute, plus the Border Route Trail date set), OFF by default, in its own pane at z-index 250 directly above the basemap, with a "Blend with basemap (multiply)" checkbox checked by default. Full build record in `docs/nisar-corridor-2026-11-29.md` (GCOV) and `docs/nisar-brt-2026-12-01.md` (Border Route Trail date set). User-facing entry in `site/data-sources.html` under "The land".
+
+| Tiles | What |
+|---|---|
+| `site/tiles/nisar-gcov-rgb/20261122-20261127/` (751 tiles, z8–z13) | NISAR L-band GCOV RGB (HH, HV, HH/HV), corridor, scenes 22–27 Nov 2026 (frames differ); builder `scripts/build_nisar_corridor.py`; manifest `site/data/nisar-gcov-manifest.json`. |
+| `site/tiles/nisar-gcov-rgb/20261120/` (53 tiles, z8–z13) | GCOV RGB, Border Route Trail only — single frame 041_D_064, 20 Nov 2026, 250 m buffer of the filed 74 km line, 100% coverage; second date set on the GCOV layer (selector under the toggle); manifest key `brt_extension` in `site/data/nisar-gcov-manifest.json`. |
