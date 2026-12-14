@@ -2862,13 +2862,14 @@ function logFimPopup(f) {
    watch list to read red and stand out over the base maps, so
    the lime is gone; status now reads by red depth + opacity +
    edge weight instead of hue. */
-var TIMBER_FILL = "#ef4444", TIMBER_EDGE = "#991b1b";
+var TIMBER_FILL = "#f59e0b", TIMBER_EDGE = "#92400e"; /* assessed */
+var TIMBER_PAST_FILL = "#6b7280", TIMBER_PAST_EDGE = "#374151"; /* auctioned */
 /* Identified for sale (Paul, Nov 18, 2026): the 24 planned
    features that are real upcoming sales, not stand exams —
    23 county-sale + 1 USFS EDW, all timing planned. Deeper red
    than the examined bright red, at 0.85 opacity with a heavier
    edge, so they still read first. */
-var TIMBER_SALE_FILL = "#b91c1c", TIMBER_SALE_EDGE = "#450a0a";
+var TIMBER_SALE_FILL = "#dc2626", TIMBER_SALE_EDGE = "#450a0a"; /* to be auctioned */
 /* Arrowhead reroute corridor (Paul, Nov 19, 2026): darkest
    solid red, everything in the polygon, past and examined. */
 var TIMBER_CORRIDOR_FILL = "#7f1d1d";
@@ -2902,23 +2903,29 @@ function timberIsUpcomingSale(p) {
    scripts/add_timber_reroute_flag.py; it beats the timing
    rules, so a past sale in the polygon is darkest red too. */
 function timberStyle(f) {
+  /* Three statuses, three unmistakable treatments (Paul, Dec 14,
+     2026): TO BE AUCTIONED = solid red; ASSESSED for future
+     sale = solid amber; AUCTIONED (past) = dashed gray outline,
+     faint gray fill. Arrowhead reroute corridor no longer
+     overrides fill (that hid status); corridor features get a
+     thick black edge instead. */
   var p = f.properties || {};
-  if (p.in_reroute_polygon) {
-    return { color: TIMBER_SALE_EDGE, weight: 3,
-      fillColor: TIMBER_CORRIDOR_FILL, fillOpacity: 1 };
-  }
+  var corridor = !!p.in_reroute_polygon;
+  var base;
   if (timberIsUpcomingSale(p)) {
-    return { color: TIMBER_SALE_EDGE, weight: 3,
+    base = { color: TIMBER_SALE_EDGE, weight: 3,
       fillColor: TIMBER_SALE_FILL, fillOpacity: 0.85 };
-  }
-  if (p.timing === "planned") {
+  } else if (p.timing === "planned") {
     var y = p.year;
-    var op = (typeof y === "number" && y >= 2024) ? 0.55 : 0.42;
-    return { color: TIMBER_EDGE, weight: 2.25,
+    var op = (typeof y === "number" && y >= 2024) ? 0.60 : 0.45;
+    base = { color: TIMBER_EDGE, weight: 2.25,
       fillColor: TIMBER_FILL, fillOpacity: op };
+  } else {
+    base = { color: TIMBER_PAST_EDGE, weight: 1.75, dashArray: "5 4",
+      fillColor: TIMBER_PAST_FILL, fillOpacity: 0.15 };
   }
-  return { color: TIMBER_EDGE, weight: 1.75, dashArray: "5 4",
-    fillColor: TIMBER_FILL, fillOpacity: 0.10 };
+  if (corridor) { base.color = "#111827"; base.weight = 4; }
+  return base;
 }
 var STATEWIDE_PROGRAM_LABELS = {
   "dnr-stand-exam-10yr": "DNR 10-year stand exam",
@@ -8185,7 +8192,7 @@ var LAYERS = [
        Statewide Jan notices (Cloquet/NE/Sandstone) are listed
        in the announcements panel, not mapped. */
     id: "logjanuary",
-    label: "Announced January 2027 sales — mapped tracts",
+    label: "To be auctioned — January 2027 tracts",
     subgroup: "Timber sales",
     title: "42 announced January 2027 tracts mapped from appraisal legal descriptions (Hubbard County Jan. 4; DNR Bemidji Jan. 13). Polygon = PLSS legal-description unit, not the cutting boundary. Darkest fill crosses the trail.",
     file: "data/timber-january-2027.geojson",
@@ -8213,7 +8220,7 @@ var LAYERS = [
         "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
         "rgba(220,38,38,0.55);border-color:#450a0a'></span>" +
-        "Red = announced Jan. 2027 tract (legal-description " +
+        "Solid red = to be auctioned Jan. 2027 (legal-description " +
         "unit; cut is smaller)</div>" +
         "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
@@ -8247,14 +8254,14 @@ var LAYERS = [
        bright red. Same file as the past toggle below;
        the second fetch of the same URL is served from the
        browser HTTP cache. */
-    id: "logplanned", label: "Examined for future sale — watch list",
+    id: "logplanned", label: "Assessed for future sale — watch list",
     subgroup: "Timber sales",
-    title: "Stands examined for future sale statewide along the trail — the watch list. Bright red fill = examined for future sale; deeper red fill = identified for sale (24 upcoming sales); darkest solid red = inside the Arrowhead reroute corridor (219 features, past + examined). 1,166 are DNR stand exams and 24 are upcoming sales; an exam is not a guaranteed sale.",
+    title: "Assessed for future sale statewide along the trail — the watch list. Amber fill = assessed/examined, not yet a sale; solid red fill = to be auctioned (24 identified upcoming sales). Thick black edge = inside the Arrowhead reroute corridor. An exam is not a guaranteed sale.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
-      color: "#ef4444",
-      border: "#991b1b" },
+      color: "#f59e0b",
+      border: "#92400e" },
     build: function (gj) {
       var planned = {
         type: "FeatureCollection",
@@ -8279,20 +8286,20 @@ var LAYERS = [
         "Fill = status</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(239,68,68,0.55);border-color:#991b1b'></span>" +
-        "Bright red fill = examined for future sale (watch list)</div>";
+        "rgba(245,158,11,0.60);border-color:#92400e'></span>" +
+        "Amber fill = assessed for future sale — not yet a sale</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(185,28,28,0.85);border-color:#450a0a'></span>" +
-        "Deeper red fill = identified for sale — upcoming sale (24)</div>";
+        "rgba(220,38,38,0.85);border-color:#450a0a'></span>" +
+        "Solid red fill = to be auctioned — identified upcoming sale (24; January tracts in layer above)</div>";
       html += "<div class='tog-timber-key-row'>" +
-        "<span class='tog-swatch-fill' style='background:#7f1d1d;" +
-        "border-color:#450a0a'></span>" +
-        "Darkest solid red = inside the Arrowhead reroute corridor (219)</div>";
+        "<span class='tog-swatch-fill' style='background:transparent;" +
+        "border:3px solid #111827'></span>" +
+        "Thick black edge = inside the Arrowhead reroute corridor (219)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(239,68,68,0.10);border:1px dashed #991b1b'></span>" +
-        "Dashed faint red outline = past (sold), outside the corridor</div>";
+        "rgba(107,114,128,0.15);border:1px dashed #374151'></span>" +
+        "Dashed gray outline = already auctioned (past/sold)</div>";
       key.innerHTML = html;
       label.parentNode.insertBefore(key, label.nextSibling);
     },
@@ -8307,14 +8314,14 @@ var LAYERS = [
        35 past sales inside the Arrowhead reroute corridor,
        which fill darkest solid red (Nov 19, 2026, Paul).
        The toggle's swatch is the same bright red, faded. */
-    id: "logpast", label: "Past timber sales",
+    id: "logpast", label: "Auctioned — past timber sales",
     subgroup: "Timber sales",
-    title: "Sold / completed timber sales statewide along the trail — historical context. Dashed faint red outline = past outside the Arrowhead reroute corridor; past sales inside the corridor fill darkest solid red",
+    title: "Already auctioned — sold/completed timber sales statewide along the trail. Dashed gray outline with faint gray fill = auctioned/past. Thick black edge = inside the Arrowhead reroute corridor.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
-      color: "#ef4444",
-      border: "#991b1b", opacity: 0.45 },
+      color: "#6b7280",
+      border: "#374151", opacity: 0.45 },
     build: function (gj) {
       var past = {
         type: "FeatureCollection",
@@ -11302,7 +11309,7 @@ function legendHtml() {
     "border:1px solid #450a0a'></span>",
     "Darkest solid red = inside the Arrowhead reroute corridor");
   add("<span class='swatch fill' style='background:" +
-    "rgba(239,68,68,0.10);border:1px dashed #991b1b'></span>",
+    "rgba(107,114,128,0.15);border:1px dashed #374151'></span>",
     "Dashed faint red outline = past (sold)");
   add("", "<strong>Trail alerts</strong>");
   add("<span class='swatch alert'></span>",

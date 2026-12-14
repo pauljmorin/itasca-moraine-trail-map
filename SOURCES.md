@@ -3370,3 +3370,17 @@ NASA-ISRO NISAR L-band, validated Level 2 product via ASF DAAC. The GCOV RGB lay
 |---|---|
 | `site/tiles/nisar-gcov-rgb/20261122-20261127/` (751 tiles, z8–z13) | NISAR L-band GCOV RGB (HH, HV, HH/HV), corridor, scenes 22–27 Nov 2026 (frames differ); builder `scripts/build_nisar_corridor.py`; manifest `site/data/nisar-gcov-manifest.json`. |
 | `site/tiles/nisar-gcov-rgb/20261120/` (53 tiles, z8–z13) | GCOV RGB, Border Route Trail only — single frame 041_D_064, 20 Nov 2026, 250 m buffer of the filed 74 km line, 100% coverage; second date set on the GCOV layer (selector under the toggle); manifest key `brt_extension` in `site/data/nisar-gcov-manifest.json`. |
+
+
+### Timber status symbology — three-way distinction (Dec 14, 2026, Paul)
+Auctioned vs to-be-auctioned vs assessed must read as clearly different:
+solid red (#dc2626, 0.85) = TO BE AUCTIONED (January 2027 tracts,
+crossing tract darkest #7f1d1d; plus 24 identified upcoming sales);
+solid amber (#f59e0b, edge #92400e) = ASSESSED/examined for future
+sale, not yet a sale; dashed gray outline, faint gray fill
+(#6b7280/#374151) = AUCTIONED (past/sold). Arrowhead reroute corridor
+no longer overrides fill (that hid status) — corridor features get a
+thick black edge (#111827, weight 4). Layer labels renamed:
+"To be auctioned — January 2027 tracts", "Assessed for future sale —
+watch list", "Auctioned — past timber sales". Supersedes the Dec 14
+morning all-red depth scheme.
