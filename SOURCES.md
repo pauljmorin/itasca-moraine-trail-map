@@ -1623,6 +1623,34 @@ neither mileage reckoning above.
   `scripts/pull_timber_sales_statewide.py`, then
   `scripts/add_timber_timing.py`. Full pull log:
   `working/timber-statewide/pull-log-2026-11-16.md`.
+- **Announced sales panel (added 2026-12-14, Paul — "update
+  the ITM viewer to reflect these sales; I want to show it to
+  the boards"):** the weekly logging/burns watch
+  (`working/logging-burns/watch.py`, findings
+  `watch-findings-2026-12-14.md`) found one county auction and
+  eight new DNR notices for January 2027. They are shown in
+  the panel as a dated announcements list ("Timber sales
+  announced — January 2027", below the layer toggles), NOT as
+  map geography: the DNR notices carry tract appraisal PDFs
+  and the Hubbard packet carries legal descriptions, but
+  neither publishes tract polygons, and inventing locations
+  would mislead the boards. Corridor-closest first (Hubbard
+  County Jan 4, 2027 — 17 tracts, 15,145 cords, appraised
+  $252,213.75, CivicWeb documents 210628/211823; DNR Bemidji
+  Area Regular notice 4356 and Intermediate 4357, Jan 13 —
+  12 and 13 tracts), then statewide context from the same DNR
+  calendar (Cloquet 4394/4395 Jan 11; Northeast Region sealed
+  bid 4375/4376 Jan 13; Sandstone 4416/4417 Jan 14), labeled
+  as such. Tract counts read from the notice pages Dec 14,
+  2026. Same check: Cass no 2027 date yet; Clearwater
+  unchanged; no new corridor Cass/FIM/EDW sales; Becker
+  County directory unchecked four weeks running (invalid
+  security certificate; baseline folders 05-01-2026 /
+  10-02-2026) — the caveat is shown in the panel. Next step
+  to map tracts: PLSS-geocode the Bemidji appraisal and
+  Hubbard packet legal descriptions and intersect with the
+  trail (Phase 2 method); until then the mapped watch list
+  remains the "Examined for future sale" layer above.
 
 
 ## Wetlands (NWI) — classified for trail routing (added 2026-11-18, Paul)

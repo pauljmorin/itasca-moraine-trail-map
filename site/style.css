@@ -365,6 +365,33 @@ html, body {
 }
 .winter-row input { accent-color: var(--trail); margin: 2px 0 0; }
 
+/* Timber sale announcements (weekly logging watch, Dec 14,
+   2026): dated list in the panel, corridor-closest first.
+   Announcements only — no tract geography in the sources. */
+.sales-announce {
+  margin: 14px 0 2px;
+  border-top: 1px solid #d8d2bd;
+  padding-top: 8px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.sales-announce summary {
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding-bottom: 3px;
+}
+.sales-announce h3 {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin: 10px 0 4px;
+}
+.sales-announce ul { margin: 0; padding-left: 18px; }
+.sales-announce li { margin: 0 0 6px; }
+.sales-note { color: var(--ink-soft); margin: 6px 0; }
+
 .status { font-size: 0.8rem; color: var(--ink-soft); min-height: 1em; }
 /* The load-status line is empty most of the time; hide it then
    so it does not hold open a gap above the footer. It reappears
