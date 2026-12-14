@@ -253,7 +253,7 @@ pulled.
   on light paper. Cyan is rare in natural imagery, so it reads on
   light paper, dark LiDAR hillshade, summer satellite and CIR red
   alike (complementary to red); it is clear of the gov-owned
-  blues/greens/ambers/pink, timber lime, the reroute blue wash
+  blues/greens/ambers/pink, timber reds, the reroute blue wash
   and the reservation violet. Crossed vs adjoining is now
   dash-only: solid = the trail crosses the parcel, dashed
   "3 3" = adjoining ring — same color, same fill. Panel swatches
@@ -1465,13 +1465,14 @@ neither mileage reckoning above.
   sales / appraisals (23) and one USFS EDW project area. The
   layer id stays `logplanned`; the `timing` property stays
   past | planned.
-- **Red for identified sales (Paul, Nov 18, 2026):** the 24
-  upcoming-sale features (23 county-sale + 1 USFS EDW, all
-  timing planned) fill solid red (#e11d48, edge #9f1239) in the
-  viewer, against the lime examined-for-future-sale fill and the
-  dashed lime past outline — so what has actually been identified
-  for sale reads at a glance. The rule keys off program +
-  timing in `timberStyle`; no data property was added.
+- **Red for identified sales (Paul, Nov 18, 2026; deepened
+  Dec 14, 2026):** the 24 upcoming-sale features (23 county-sale
+  + 1 USFS EDW, all timing planned) fill deeper red (#b91c1c at
+  0.85 opacity, edge #450a0a, weight 3) in the viewer, against
+  the bright red examined-for-future-sale fill and the dashed
+  faint red past outline — so what has actually been identified
+  for sale reads first. The rule keys off program + timing in
+  `timberStyle`; no data property was added.
 - **Arrowhead reroute corridor (Paul, Nov 19, 2026 — for the
   Arrowhead demo that evening):** timber BOTH past and
   examined-for-future, solid red fill, everything inside the
@@ -1496,16 +1497,16 @@ neither mileage reckoning above.
   anywhere in the file, because no DNR sold-sale polygon service
   exists (see Gaps below), and Itasca past is 0 for the same
   reason. **Style:** `timberStyle` in `site/app.js` returns
-  solid red (#e11d48, fillOpacity 1, edge #9f1239) for any
-  feature carrying `in_reroute_polygon`, in BOTH toggles — the
-  corridor rule beats the timing rules, so a past sale in the
-  polygon is solid red too, while an upcoming sale outside the
-  polygon stays at 0.55. The flag is set by
+  darkest solid red (#7f1d1d, fillOpacity 1, edge #450a0a,
+  weight 3) for any feature carrying `in_reroute_polygon`, in
+  BOTH toggles — the corridor rule beats the timing rules, so a
+  past sale in the polygon is darkest red too, while an
+  upcoming sale outside the polygon stays deeper red at 0.85. The flag is set by
   `scripts/add_timber_reroute_flag.py` (idempotent; clears the
   flag where a feature no longer intersects) — re-run it after
   any re-pull of the statewide timber file, which would wipe the
   flag. Popups name the corridor in a "Corridor" row; the panel
-  key under the Planned toggle carries a solid-red row for it.
+  key under the Planned toggle carries a darkest-red row for it.
   Both toggles stay OFF by default.
 - **URLs:**
   - USFS EDW Activity Project Areas — Timber Sale, layer 2:
@@ -1587,25 +1588,29 @@ neither mileage reckoning above.
   in the popup ("Examined for future sale", "Identified for
   sale", "Past — sold / completed") — the raw `timing` value
   never appears.
-- **Reading the map (Paul, Nov 16, 2026 — past / future only):
-  ** one lime (#65a30d, edge #3f6212) for every seller — Paul
+- **Reading the map (Paul, Nov 16, 2026 — past / future only;
+  recolored Dec 14, 2026 — "more red so they stand out over
+  Matt's maps"):** one red family for every seller — Paul
   corrected the first version, which colored sellers apart:
-  the map shows timing only. The lime replaced an amber
-  (#d97706) the same day Paul reported the planned fills and
-  the trail were nearly the same color: the trail's adopted
-  stretches are amber #e08214, and the near-Border-Route trail
-  is #d97706. FILL is the timing — a solid fill
-  is planned (near-term year >= 2024 fills stronger); past is
-  the same lime as a dashed outline with only a faint fill
-  (fillOpacity 0.10, dash "5 4"), so timing reads without
-  relying on color — except inside the Arrowhead reroute
-  corridor, where past AND planned both fill solid red (see the
-  corridor bullet above). The key lives in two places: a panel key
-  under the Planned toggle (two rows, the two fills) and a
-  "Timber sales" section in the map legend; the two toggles'
-  swatches are the same solid lime (the past swatch faded to
-  0.45 opacity). The seller is named in each popup's first line
-  ("Cass County — Planned"), not by color. The old per-county
+  the map shows status only, by depth of red. Examined for
+  future sale is bright red (#ef4444, edge #991b1b, weight
+  2.25; near-term year >= 2024 fills 0.55, older 0.42);
+  identified for sale is deeper red (#b91c1c, 0.85, edge
+  #450a0a, weight 3); inside the Arrowhead reroute corridor
+  is darkest solid red (#7f1d1d, opacity 1); past is the
+  bright red as a dashed outline with only a faint fill
+  (fillOpacity 0.10, dash "5 4"), so past still reads as past.
+  History: Nov 16, 2026 the fills were lime #65a30d (replacing
+  an amber #d97706 that matched the trail's adopted amber
+  #e08214), with only the 24 identified sales red #e11d48
+  from Nov 18; Dec 14 Paul asked for the whole watch list red
+  over the base maps, so status moved from hue to red depth +
+  opacity + edge weight. The key lives in two places: a panel
+  key under the Planned toggle (four rows) and a "Timber
+  sales" section in the map legend (four rows); the two
+  toggles' swatches are the same bright red (the past swatch
+  faded to 0.45 opacity). The seller is named in each popup's
+  first line ("Cass County — Planned"), not by color. The old per-county
   sale layers (logcass, logedw, loghubbard, logbecker,
   logclearwater) were removed from the panel the same day — the
   statewide file already contains their polygons within the

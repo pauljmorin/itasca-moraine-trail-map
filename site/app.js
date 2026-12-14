@@ -2063,7 +2063,7 @@ function printAccessStyle(f, s) {
    imagery, so it reads on light paper, dark LiDAR hillshade,
    summer satellite and CIR red alike (complementary to red); it
    is clear of the gov-owned blues/greens/ambers/pink, timber
-   lime, the reroute blue wash and the reservation violet.
+   reds, the reroute blue wash and the reservation violet.
    Crossed vs adjoining is now dash-only — solid = the trail
    crosses the parcel, dashed "3 3" = adjoining ring — same
    color, same fill. Same color in the NCT full viewer and the
@@ -2100,7 +2100,7 @@ function parcelStyle(f) {
    tax-forfeit county land gets a dashed outline (county forest,
    loggable). Hidden below band 3 like parcels. Colors are a first
    cut (Paul: display adjustable later) — chosen clear of parcels
-   cyan, timber lime, the reroute blue wash and the reservation
+   cyan, timber reds, the reroute blue wash and the reservation
    violet. */
 var GOV_OWNED_STYLES = {
   "Federal":    { fill: "#1d4ed8", border: "#1e3a8a" },
@@ -2845,38 +2845,33 @@ function logFimPopup(f) {
    guaranteed sale. A DNR exam is not a sale — not every
    examined stand becomes one. */
 /* Timber timing fills (Paul, Nov 16, 2026 — "I don't need to
-   separate the colors of the sellers. I just need past/future."):
-   ONE lime for every seller; FILL is the timing. Planned is a
-   solid lime fill (a near-term year >= 2024 fills stronger, the
-   existing recency rule); past is the same lime as a dashed
-   outline with only a faint fill, so timing reads without relying
-   on color. Exception (Nov 18, 2026): the 24 upcoming sales fill
-   red — see TIMBER_SALE_FILL. The seller is named in the popup's first line, not by
-   color.
-   Lime, not amber (Paul, Nov 16, 2026 — "the future cuts and
-   the trail are nearly the same color"): the trail's adopted
-   stretches are amber #e08214, nearly identical to the old
-   timber amber #d97706, and the near-Border-Route trail is
-   #d97706 too. Lime #65a30d is the one open hue on this map —
-   clear of the trail green #1a9850, the adopted amber, the gap
-   red, the teals, the blues, the purples, and the OHM magenta
-   #c51b8a — and it reads on pale topo and dark satellite alike.
-   The Cass forest-stands olive #6b8e23 is the nearest neighbour
-   (same hue family, but a faint 0.18 wash, off by default). */
-var TIMBER_FILL = "#65a30d", TIMBER_EDGE = "#3f6212";
-/* Identified for sale (Paul, Nov 18, 2026 — "we want to be able
-   to see what has actually been identified for sale or sold"):
-   the 24 planned features that are real upcoming sales, not
-   stand exams — 23 county-sale + 1 USFS EDW, all timing planned.
-   They fill RED so they read at a glance against the lime exams.
-   Red choice: #e11d48 fill / #9f1239 edge. The map already has
-   reds — gap red #d7301f and BRT #b91c1c are LINES, and the
-   forest-health fill is #dc2626 at 0.30 — so #e11d48 was picked
-   as the most distant red that still reads as red: cooler and
-   pinker than the orange-red gap and the #dc2626 forest-health
-   wash, and at 0.55 fill it is stronger than the forest-health
-   0.30. It reads on pale topo and dark satellite alike. */
-var TIMBER_SALE_FILL = "#e11d48", TIMBER_SALE_EDGE = "#9f1239";
+   separate the colors of the sellers. I just need past/future.";
+   recolored Dec 14, 2026, Paul — "change these to more red so
+   they stand out over Matt's maps"): ONE red family for every
+   seller; DEPTH of red is the status. Examined for future sale
+   is a bright red fill (a near-term year >= 2024 fills stronger,
+   the existing recency rule); identified for sale is a deeper
+   red at higher opacity with a heavier near-black-red edge;
+   inside the Arrowhead reroute corridor is the darkest solid
+   red; past is the bright red as a dashed outline with only a
+   faint fill, so past still reads as past. The seller is named
+   in the popup's first line, not by color.
+   History: the fills were lime #65a30d (Nov 16, 2026, chosen
+   clear of the trail amber/green) with only the 24 identified
+   sales red #e11d48 (Nov 18). Paul asked Dec 14 for the whole
+   watch list to read red and stand out over the base maps, so
+   the lime is gone; status now reads by red depth + opacity +
+   edge weight instead of hue. */
+var TIMBER_FILL = "#ef4444", TIMBER_EDGE = "#991b1b";
+/* Identified for sale (Paul, Nov 18, 2026): the 24 planned
+   features that are real upcoming sales, not stand exams —
+   23 county-sale + 1 USFS EDW, all timing planned. Deeper red
+   than the examined bright red, at 0.85 opacity with a heavier
+   edge, so they still read first. */
+var TIMBER_SALE_FILL = "#b91c1c", TIMBER_SALE_EDGE = "#450a0a";
+/* Arrowhead reroute corridor (Paul, Nov 19, 2026): darkest
+   solid red, everything in the polygon, past and examined. */
+var TIMBER_CORRIDOR_FILL = "#7f1d1d";
 /* Seller label for the popup title: counties and the DNR come
    straight off manager; USFS splits by forest — Chippewa vs
    Superior are different sellers on this map. Name only, no
@@ -2897,35 +2892,32 @@ function timberIsUpcomingSale(p) {
   return p.timing === "planned" &&
     (p.program === "county-sale" || p.program === "usfs-edw-sale");
 }
-/* One style for both statewide toggles: lime throughout, the
-   timing picks the fill — except the 24 upcoming sales, which
-   fill red (see TIMBER_SALE_FILL above), and except any feature
-   inside the Arrowhead reroute corridor polygon, which fills
-   SOLID red (Paul, Nov 19, 2026 — past AND examined-for-future,
-   everything in the polygon, for the Arrowhead demo). The
-   corridor rule keys off the `in_reroute_polygon` property set
-   by scripts/add_timber_reroute_flag.py; it beats the timing
-   rules, so a past sale in the polygon is solid red too. Three
-   states read distinctly outside the polygon: solid lime =
-   examined for future sale, solid red = identified for sale,
-   dashed lime outline = past / sold. */
+/* One style for both statewide toggles: red throughout, the
+   status picks the depth — bright red examined, deeper red
+   identified for sale, darkest solid red inside the Arrowhead
+   reroute corridor polygon (Paul, Nov 19, 2026 — past AND
+   examined-for-future, everything in the polygon), dashed
+   faint red outline past. The corridor rule keys off the
+   `in_reroute_polygon` property set by
+   scripts/add_timber_reroute_flag.py; it beats the timing
+   rules, so a past sale in the polygon is darkest red too. */
 function timberStyle(f) {
   var p = f.properties || {};
   if (p.in_reroute_polygon) {
-    return { color: TIMBER_SALE_EDGE, weight: 2.5,
-      fillColor: TIMBER_SALE_FILL, fillOpacity: 1 };
+    return { color: TIMBER_SALE_EDGE, weight: 3,
+      fillColor: TIMBER_CORRIDOR_FILL, fillOpacity: 1 };
   }
   if (timberIsUpcomingSale(p)) {
-    return { color: TIMBER_SALE_EDGE, weight: 2.5,
-      fillColor: TIMBER_SALE_FILL, fillOpacity: 0.55 };
+    return { color: TIMBER_SALE_EDGE, weight: 3,
+      fillColor: TIMBER_SALE_FILL, fillOpacity: 0.85 };
   }
   if (p.timing === "planned") {
     var y = p.year;
-    var op = (typeof y === "number" && y >= 2024) ? 0.5 : 0.32;
-    return { color: TIMBER_EDGE, weight: 2,
+    var op = (typeof y === "number" && y >= 2024) ? 0.55 : 0.42;
+    return { color: TIMBER_EDGE, weight: 2.25,
       fillColor: TIMBER_FILL, fillOpacity: op };
   }
-  return { color: TIMBER_EDGE, weight: 1.5, dashArray: "5 4",
+  return { color: TIMBER_EDGE, weight: 1.75, dashArray: "5 4",
     fillColor: TIMBER_FILL, fillOpacity: 0.10 };
 }
 var STATEWIDE_PROGRAM_LABELS = {
@@ -8161,24 +8153,26 @@ var LAYERS = [
        stays logplanned; the `timing` property stays past |
        planned. OFF by default: the
        watch list is a toggle the reader turns on, not a layer
-       the map opens with. Style is timberStyle: one lime for every
-       seller, planned is a solid fill (a near-term year
-       >= 2024 fills stronger) — except the 24 upcoming sales,
-       which fill red (TIMBER_SALE_FILL) so what is identified
-       for sale reads at a glance, and except the 219 features
-       inside the Arrowhead reroute corridor, which fill SOLID
-       red (Nov 19, 2026, Paul). The toggle's swatch is that same
-       solid lime. Same file as the past toggle below;
+       the map opens with. Style is timberStyle: one red family
+       for every seller (Dec 14, 2026, Paul — more red to stand
+       out over the base maps), planned is a bright red fill
+       (a near-term year >= 2024 fills stronger) — except the
+       24 upcoming sales, which fill deeper red
+       (TIMBER_SALE_FILL) so what is identified for sale reads
+       first, and except the 219 features inside the Arrowhead
+       reroute corridor, which fill darkest solid red
+       (Nov 19, 2026, Paul). The toggle's swatch is that same
+       bright red. Same file as the past toggle below;
        the second fetch of the same URL is served from the
        browser HTTP cache. */
     id: "logplanned", label: "Examined for future sale — watch list",
     subgroup: "Timber sales",
-    title: "Stands examined for future sale statewide along the trail — the watch list. Solid lime fill = examined for future sale; solid red fill = identified for sale (24 upcoming sales) or inside the Arrowhead reroute corridor (219 features, past + examined). 1,166 are DNR stand exams and 24 are upcoming sales; an exam is not a guaranteed sale.",
+    title: "Stands examined for future sale statewide along the trail — the watch list. Bright red fill = examined for future sale; deeper red fill = identified for sale (24 upcoming sales); darkest solid red = inside the Arrowhead reroute corridor (219 features, past + examined). 1,166 are DNR stand exams and 24 are upcoming sales; an exam is not a guaranteed sale.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
-      color: "#65a30d",
-      border: "#3f6212" },
+      color: "#ef4444",
+      border: "#991b1b" },
     build: function (gj) {
       var planned = {
         type: "FeatureCollection",
@@ -8202,21 +8196,21 @@ var LAYERS = [
       var html = "<div class='tog-timber-key-title'>" +
         "Fill = status</div>";
       html += "<div class='tog-timber-key-row'>" +
-        "<span class='tog-swatch-fill' style='background:#65a30d;" +
-        "border-color:#3f6212'></span>" +
-        "Solid fill = examined for future sale (watch list)</div>";
+        "<span class='tog-swatch-fill' style='background:" +
+        "rgba(239,68,68,0.55);border-color:#991b1b'></span>" +
+        "Bright red fill = examined for future sale (watch list)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(225,29,72,0.55);border-color:#9f1239'></span>" +
-        "Red fill = identified for sale — upcoming sale (24)</div>";
+        "rgba(185,28,28,0.85);border-color:#450a0a'></span>" +
+        "Deeper red fill = identified for sale — upcoming sale (24)</div>";
       html += "<div class='tog-timber-key-row'>" +
-        "<span class='tog-swatch-fill' style='background:#e11d48;" +
-        "border-color:#9f1239'></span>" +
-        "Solid red fill = inside the Arrowhead reroute corridor (219)</div>";
+        "<span class='tog-swatch-fill' style='background:#7f1d1d;" +
+        "border-color:#450a0a'></span>" +
+        "Darkest solid red = inside the Arrowhead reroute corridor (219)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(101,163,13,0.10);border:1px dashed #3f6212'></span>" +
-        "Dashed faint outline = past (sold), outside the corridor</div>";
+        "rgba(239,68,68,0.10);border:1px dashed #991b1b'></span>" +
+        "Dashed faint red outline = past (sold), outside the corridor</div>";
       key.innerHTML = html;
       label.parentNode.insertBefore(key, label.nextSibling);
     },
@@ -8225,20 +8219,20 @@ var LAYERS = [
     /* Statewide timber, PAST (Paul, Nov 16, 2026): 361 sold /
        completed sales in the 2-mile corridor — county sales 317
        + USFS EDW 44. OFF by default and LAZY: historical
-       context. Style is timberStyle: one lime for every seller,
-       past is a dashed outline with only a faint fill, so past
-       reads as past at a glance — except the 35 past sales inside
-       the Arrowhead reroute corridor, which fill solid red
-       (Nov 19, 2026, Paul). The toggle's swatch is the
-       same lime, faded. */
+       context. Style is timberStyle: one red family for every
+       seller, past is a dashed red outline with only a faint
+       fill, so past reads as past at a glance — except the
+       35 past sales inside the Arrowhead reroute corridor,
+       which fill darkest solid red (Nov 19, 2026, Paul).
+       The toggle's swatch is the same bright red, faded. */
     id: "logpast", label: "Past timber sales",
     subgroup: "Timber sales",
-    title: "Sold / completed timber sales statewide along the trail — historical context. Dashed faint outline = past outside the Arrowhead reroute corridor; past sales inside the corridor fill solid red",
+    title: "Sold / completed timber sales statewide along the trail — historical context. Dashed faint red outline = past outside the Arrowhead reroute corridor; past sales inside the corridor fill darkest solid red",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
-      color: "#65a30d",
-      border: "#3f6212", opacity: 0.45 },
+      color: "#ef4444",
+      border: "#991b1b", opacity: 0.45 },
     build: function (gj) {
       var past = {
         type: "FeatureCollection",
@@ -11207,20 +11201,27 @@ function legendHtml() {
   add("<span class='swatch fill' style='background:#4ade80'></span>",
     "NISAR GCOV RGB — radar imagery along the trail corridor (Nov 22–27, 2026)");
   add(pin(COLORS.assetPin), "Asset pin (photo inventory)");
-  /* Timber sales (Paul, Nov 16, 2026 — past / future only):
-     one lime for every seller; a solid fill is examined for
-     future sale, a solid red fill is identified for sale
-     (Nov 18, 2026 — 24 upcoming sales), a dashed faint outline
-     is past. The seller is named in each popup's first line,
-     not by color. */
+  /* Timber sales (Paul, Nov 16, 2026 — past / future only;
+     recolored Dec 14, 2026 — more red over the base maps):
+     one red family for every seller; bright red is examined
+     for future sale, deeper red is identified for sale
+     (Nov 18, 2026 — 24 upcoming sales), darkest solid red is
+     inside the Arrowhead reroute corridor, a dashed faint red
+     outline is past. The seller is named in each popup's
+     first line, not by color. */
   add("", "<strong>Timber sales</strong>");
-  add("<span class='swatch fill' style='background:#65a30d'></span>",
-    "Solid fill = examined for future sale (watch list)");
-  add("<span class='swatch fill' style='background:#e11d48'></span>",
-    "Solid red fill = identified for sale (upcoming sale)");
   add("<span class='swatch fill' style='background:" +
-    "rgba(101,163,13,0.10);border:1px dashed #3f6212'></span>",
-    "Dashed faint outline = past (sold)");
+    "rgba(239,68,68,0.55);border:1px solid #991b1b'></span>",
+    "Bright red fill = examined for future sale (watch list)");
+  add("<span class='swatch fill' style='background:" +
+    "rgba(185,28,28,0.85);border:1px solid #450a0a'></span>",
+    "Deeper red fill = identified for sale (upcoming sale)");
+  add("<span class='swatch fill' style='background:#7f1d1d;" +
+    "border:1px solid #450a0a'></span>",
+    "Darkest solid red = inside the Arrowhead reroute corridor");
+  add("<span class='swatch fill' style='background:" +
+    "rgba(239,68,68,0.10);border:1px dashed #991b1b'></span>",
+    "Dashed faint red outline = past (sold)");
   add("", "<strong>Trail alerts</strong>");
   add("<span class='swatch alert'></span>",
     "Trail alert — closure, storm damage, reroute (NCTA)");
