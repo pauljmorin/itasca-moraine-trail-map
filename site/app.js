@@ -3071,6 +3071,37 @@ function logStatewidePopup(f) {
   out += popDataLink("timber-statewide");
   return out;
 }
+/* Announced January 2027 tracts (Paul, Dec 14, 2026): Hubbard
+   County Jan 4 + DNR Bemidji Jan 13 tracts mapped from appraisal
+   legal descriptions (BLM cadNSDI aliquot parts). Polygon is the
+   legal-description unit; the cutting boundary is smaller. */
+function logJan27Popup(f) {
+  var p = f.properties;
+  var rows = [
+    ["Seller", p.seller],
+    ["Auction", p.auction_date],
+    ["Tract / appraisal", p.tract + " / " + p.appraisal],
+    ["Sale acres (cut)", p.sale_acres],
+    ["Cords", p.cords],
+    ["Appraised value", p.appraised_value != null ?
+      "$" + Number(p.appraised_value).toLocaleString("en-US",
+        {minimumFractionDigits: 2}) : null],
+    ["Legal description", p.legal],
+    ["Trail", p.trail_relation + (p.trail_chapter ?
+      " (" + p.trail_chapter + " chapter)" : "")],
+    ["Note", p.note || null],
+  ];
+  var out = popKicker("Announced timber sale — January 2027") +
+    "<h3>" + esc(p.seller + " — tract " + p.tract) + "</h3>" +
+    kvTable(rows) +
+    "<p class='pop-note'>Polygon is the PLSS legal-description " +
+    "unit named in the appraisal (BLM cadNSDI aliquot parts), " +
+    "not the cutting boundary — sale acres are the cut. " +
+    "Announced for auction, not yet sold.</p>" +
+    "<p class='pop-source'><a href='" + esc(p.source_url) +
+    "' target='_blank' rel='noopener'>Source appraisal</a></p>";
+  return out;
+}
 /* NWI wetlands, classified for trail routing (Paul, Nov 18, 2026 —
    GO). Rules W1–W10 / C1–C4 from the Nov 18 classification sweep
    (research_notes/nwi-wetland-trail-classification-20261118-1744/
@@ -8142,6 +8173,57 @@ var LAYERS = [
     },
   },
   {
+    /* Announced January 2027 sales, mapped tracts (Paul,
+       Dec 14, 2026): 42 tracts — Hubbard County Jan 4 (17) +
+       DNR Bemidji Jan 13 Regular/Intermediate (25) — geocoded
+       from appraisal legal descriptions to BLM cadNSDI PLSS
+       aliquot parts and intersected with the trail
+       (scripts/build_january_2027_tracts.py). Strong red with
+       a dark edge to stand out over the base maps; the one
+       tract whose legal unit crosses the trail (Hubbard H09,
+       Lake George) fills darkest. OFF by default, lazy.
+       Statewide Jan notices (Cloquet/NE/Sandstone) are listed
+       in the announcements panel, not mapped. */
+    id: "logjanuary",
+    label: "Announced January 2027 sales — mapped tracts",
+    subgroup: "Timber sales",
+    title: "42 announced January 2027 tracts mapped from appraisal legal descriptions (Hubbard County Jan. 4; DNR Bemidji Jan. 13). Polygon = PLSS legal-description unit, not the cutting boundary. Darkest fill crosses the trail.",
+    file: "data/timber-january-2027.geojson",
+    onByDefault: false, group: "The land",
+    swatch: { kind: "fill", color: "#dc2626", border: "#450a0a" },
+    build: function (gj) {
+      var layer = L.geoJSON(gj, {
+        renderer: canvasFor(),
+        style: function (f) {
+          var cross = (f.properties || {}).crosses_trail;
+          return { color: "#450a0a", weight: 2,
+            fillColor: cross ? "#7f1d1d" : "#dc2626",
+            fillOpacity: cross ? 0.85 : 0.55 };
+        },
+        onEachFeature: function (f, l) {
+          bindPop(l, logJan27Popup(f));
+        },
+      });
+      return layer;
+    },
+    panelExtra: function (label) {
+      var key = document.createElement("div");
+      key.className = "tog-timber-key";
+      key.innerHTML =
+        "<div class='tog-timber-key-row'>" +
+        "<span class='tog-swatch-fill' style='background:" +
+        "rgba(220,38,38,0.55);border-color:#450a0a'></span>" +
+        "Red = announced Jan. 2027 tract (legal-description " +
+        "unit; cut is smaller)</div>" +
+        "<div class='tog-timber-key-row'>" +
+        "<span class='tog-swatch-fill' style='background:" +
+        "#7f1d1d;border-color:#450a0a'></span>" +
+        "Darkest red = legal unit crosses the trail (1 tract)" +
+        "</div>";
+      label.parentNode.insertBefore(key, label.nextSibling);
+    },
+  },
+  {
     /* Statewide timber, PLANNED (Paul, Nov 16, 2026 — planned
        first; Paul, Nov 17, 2026 — OFF by default at startup):
        1,190 features in the 2-mile corridor — both DNR
@@ -11075,7 +11157,7 @@ function assertDrawOrder() {
        (foresthealth, invasives, chippewa-plan) sit with the
        other "The land" fills, after easements, before access. */
     ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-stn", "gov-owned", "logfim",
-     "logpast", "logplanned", "easements", "wetlands-nwi", "foresthealth",
+     "logpast", "logplanned", "logjanuary", "easements", "wetlands-nwi", "foresthealth",
      "invasives", "chippewa-plan", "fireincidents", "access",
      "roads", "nctasheets",
      "dnr-waboose", "dnr-burntside-bear-island", "dnr-grand-portage-sf",

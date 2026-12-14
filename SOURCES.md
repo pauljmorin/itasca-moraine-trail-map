@@ -1654,8 +1654,34 @@ neither mileage reckoning above.
   10-02-2026) — the caveat is shown in the panel. Next step
   to map tracts: PLSS-geocode the Bemidji appraisal and
   Hubbard packet legal descriptions and intersect with the
-  trail (Phase 2 method); until then the mapped watch list
-  remains the "Examined for future sale" layer above.
+  trail (Phase 2 method).
+- **Announced January 2027 tracts mapped (2026-12-14, Paul —
+  "Map the January tracts against the trail"):** layer
+  `logjanuary` ("Announced January 2027 sales — mapped tracts",
+  The land → Timber sales, off by default), data
+  `site/data/timber-january-2027.geojson`, built by
+  `scripts/build_january_2027_tracts.py`. All 42 corridor
+  tracts mapped: Hubbard County Jan 4 (17, legal descriptions
+  read from the scanned CivicWeb packet appraisals) + DNR
+  Bemidji Jan 13 Regular 4356 (12) and Intermediate 4357
+  (13, appraisal PDFs). Method: each tract polygon is the
+  union of the PLSS aliquot parts / government lots named in
+  the appraisal, geometry from BLM cadNSDI PLSS Intersected
+  layer (gis.blm.gov) — the legal-description unit, NOT the
+  cutting boundary; appraisal sale acres (the cut) are in
+  the popup and are usually far smaller, and whole-section
+  Hubbard parcels (H02, H12) draw as sections. Platted Lake
+  Paine Estates lots in H09 are not mapped. Trail intersect
+  against `trail-minnesota.geojson` (planar approx):
+  1 tract's legal unit crosses the trail — Hubbard H09
+  (TS270006, Lake George, Sec 20-21 T143N R34W, ITM) — and
+  1 is within 0.25 mi (H07, Hendrickson, 0.22 mi); next
+  nearest DNR X01 at 1.8 mi; all other Bemidji tracts
+  3.8+ mi, most far north/west of the corridor. DNR tract
+  centroids spot-checked against appraisal GPS coordinates
+  (B01, X03 agree). Statewide January notices (Cloquet
+  4394/4395, Northeast 4375/4376, Sandstone 4416/4417,
+  67 tracts) remain listed in the panel, not mapped.
 
 
 ## Wetlands (NWI) — classified for trail routing (added 2026-11-18, Paul)
