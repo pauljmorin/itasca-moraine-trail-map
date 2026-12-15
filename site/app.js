@@ -2913,18 +2913,18 @@ function timberStyle(f) {
   var corridor = !!p.in_reroute_polygon;
   var base;
   if (timberIsUpcomingSale(p)) {
-    base = { color: TIMBER_SALE_EDGE, weight: 3,
+    base = { color: TIMBER_SALE_EDGE, weight: 1.75,
       fillColor: TIMBER_SALE_FILL, fillOpacity: 0.85 };
   } else if (p.timing === "planned") {
     var y = p.year;
     var op = (typeof y === "number" && y >= 2024) ? 0.60 : 0.45;
-    base = { color: TIMBER_EDGE, weight: 2.25,
+    base = { color: TIMBER_EDGE, weight: 1.75,
       fillColor: TIMBER_FILL, fillOpacity: op };
   } else {
     base = { color: TIMBER_PAST_EDGE, weight: 1.75, dashArray: "5 4",
       fillColor: TIMBER_PAST_FILL, fillOpacity: 0.15 };
   }
-  if (corridor) { base.color = "#111827"; base.weight = 4; }
+  if (corridor) { base.color = "#111827"; } /* same weight: colour, not thickness, marks corridor (Paul, Dec 14) */
   return base;
 }
 var STATEWIDE_PROGRAM_LABELS = {
@@ -8203,7 +8203,7 @@ var LAYERS = [
         renderer: canvasFor(),
         style: function (f) {
           var cross = (f.properties || {}).crosses_trail;
-          return { color: "#450a0a", weight: 2,
+          return { color: "#450a0a", weight: 1.75,
             fillColor: cross ? "#7f1d1d" : "#dc2626",
             fillOpacity: cross ? 0.85 : 0.55 };
         },
@@ -8256,7 +8256,7 @@ var LAYERS = [
        browser HTTP cache. */
     id: "logplanned", label: "Assessed for future sale — watch list",
     subgroup: "Timber sales",
-    title: "Assessed for future sale statewide along the trail — the watch list. Amber fill = assessed/examined, not yet a sale; solid red fill = to be auctioned (24 identified upcoming sales). Thick black edge = inside the Arrowhead reroute corridor. An exam is not a guaranteed sale.",
+    title: "Assessed for future sale statewide along the trail — the watch list. Amber fill = assessed/examined, not yet a sale; solid red fill = to be auctioned (24 identified upcoming sales). Black edge = inside the Arrowhead reroute corridor. An exam is not a guaranteed sale.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
@@ -8294,8 +8294,8 @@ var LAYERS = [
         "Solid red fill = to be auctioned — identified upcoming sale (24; January tracts in layer above)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:transparent;" +
-        "border:3px solid #111827'></span>" +
-        "Thick black edge = inside the Arrowhead reroute corridor (219)</div>";
+        "border:2px solid #111827'></span>" +
+        "Black edge = inside the Arrowhead reroute corridor (219)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
         "rgba(107,114,128,0.15);border:1px dashed #374151'></span>" +
@@ -8316,7 +8316,7 @@ var LAYERS = [
        The toggle's swatch is the same bright red, faded. */
     id: "logpast", label: "Auctioned — past timber sales",
     subgroup: "Timber sales",
-    title: "Already auctioned — sold/completed timber sales statewide along the trail. Dashed gray outline with faint gray fill = auctioned/past. Thick black edge = inside the Arrowhead reroute corridor.",
+    title: "Already auctioned — sold/completed timber sales statewide along the trail. Dashed gray outline with faint gray fill = auctioned/past. Black edge = inside the Arrowhead reroute corridor.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
@@ -10920,6 +10920,20 @@ var requestedView = null;
       } else if (wanted.indexOf(def.id) >= 0 && !def.box.checked) {
         def.box.checked = true;
         ensureLayer(def, false);
+        /* Reveal its toggle: expand collapsed group/subgroup
+           ancestors so a hash-enabled layer can be turned off
+           where it sits with its siblings (Paul, Dec 14). */
+        var el = def._label;
+        while (el && el !== togglesEl) {
+          if (el.classList && el.classList.contains("collapsed")) {
+            el.classList.remove("collapsed");
+            var head = el.previousElementSibling;
+            var btn = head ? head.querySelector(".tog-expand") : null;
+            if (btn) { btn.textContent = "▾";
+              btn.setAttribute("aria-expanded", "true"); }
+          }
+          el = el.parentElement;
+        }
       }
     });
   }
