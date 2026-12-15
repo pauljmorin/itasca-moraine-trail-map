@@ -2840,8 +2840,8 @@ function logFimPopup(f) {
    splits the one file into two toggles on that property.
    The planned set is the watch list: flag a cut that would
    reach the trail. Renamed Nov 18, 2026 (Paul): "Planned
-   harvests" → "Examined for future sale" — 1,166 of the 1,190
-   planned features are DNR stand exams, and an exam is not a
+   harvests" → "Examined for future sale" — 2,378 of the 2,407
+   planned features are DNR stand exams (Dec 14, 2026 reroute extension), and an exam is not a
    guaranteed sale. A DNR exam is not a sale — not every
    examined stand becomes one. */
 /* Timber timing fills (Paul, Nov 16, 2026 — "I don't need to
@@ -2857,16 +2857,17 @@ function logFimPopup(f) {
    faint fill, so past still reads as past. The seller is named
    in the popup's first line, not by color.
    History: the fills were lime #65a30d (Nov 16, 2026, chosen
-   clear of the trail amber/green) with only the 24 identified
+   clear of the trail amber/green) with only the identified
    sales red #e11d48 (Nov 18). Paul asked Dec 14 for the whole
    watch list to read red and stand out over the base maps, so
    the lime is gone; status now reads by red depth + opacity +
    edge weight instead of hue. */
 var TIMBER_FILL = "#f59e0b", TIMBER_EDGE = "#92400e"; /* assessed */
 var TIMBER_PAST_FILL = "#6b7280", TIMBER_PAST_EDGE = "#374151"; /* auctioned */
-/* Identified for sale (Paul, Nov 18, 2026): the 24 planned
+/* Identified for sale (Paul, Nov 18, 2026): the 29 planned
    features that are real upcoming sales, not stand exams —
-   23 county-sale + 1 USFS EDW, all timing planned. Deeper red
+   25 county-sale + 4 USFS EDW, all timing planned
+   (Dec 14, 2026 reroute extension). Deeper red
    than the examined bright red, at 0.85 opacity with a heavier
    edge, so they still read first. */
 var TIMBER_SALE_FILL = "#dc2626", TIMBER_SALE_EDGE = "#450a0a"; /* to be auctioned */
@@ -8233,12 +8234,14 @@ var LAYERS = [
   {
     /* Statewide timber, PLANNED (Paul, Nov 16, 2026 — planned
        first; Paul, Nov 17, 2026 — OFF by default at startup):
-       1,190 features in the 2-mile corridor — both DNR
-       stand-exam programs (10-yr 1,077 + annual 89) plus 24
-       upcoming county sales / appraisals. Renamed Nov 18, 2026
-       (Paul): "Planned harvests" → "Examined for future sale" —
-       1,166 of 1,190 are exams, and an exam is not a guaranteed
-       sale; the 24 upcoming sales are the exception. Layer id
+       2,407 features in the 2-mile corridor PLUS the Arrowhead
+       reroute corridor (Paul, Dec 14, 2026 — timber layers
+       included for the reroute) — both DNR stand-exam programs
+       (10-yr 2,168 + annual 210) plus 29 upcoming sales.
+       Renamed Nov 18, 2026 (Paul): "Planned harvests" →
+       "Examined for future sale" — 2,378 of 2,407 are exams,
+       and an exam is not a guaranteed sale; the 29 upcoming
+       sales are the exception. Layer id
        stays logplanned; the `timing` property stays past |
        planned. OFF by default: the
        watch list is a toggle the reader turns on, not a layer
@@ -8246,9 +8249,9 @@ var LAYERS = [
        for every seller (Dec 14, 2026, Paul — more red to stand
        out over the base maps), planned is a bright red fill
        (a near-term year >= 2024 fills stronger) — except the
-       24 upcoming sales, which fill deeper red
+       29 upcoming sales, which fill deeper red
        (TIMBER_SALE_FILL) so what is identified for sale reads
-       first, and except the 219 features inside the Arrowhead
+       first, and except the 1,500 features inside the Arrowhead
        reroute corridor, which fill darkest solid red
        (Nov 19, 2026, Paul). The toggle's swatch is that same
        bright red. Same file as the past toggle below;
@@ -8256,7 +8259,7 @@ var LAYERS = [
        browser HTTP cache. */
     id: "logplanned", label: "Assessed for future sale — watch list",
     subgroup: "Timber sales",
-    title: "Assessed for future sale statewide along the trail — the watch list. Amber fill = assessed/examined, not yet a sale; solid red fill = to be auctioned (24 identified upcoming sales). Black edge = inside the Arrowhead reroute corridor. An exam is not a guaranteed sale.",
+    title: "Assessed for future sale statewide along the trail — the watch list. Amber fill = assessed/examined, not yet a sale; solid red fill = to be auctioned (29 identified upcoming sales). Black edge = inside the Arrowhead reroute corridor (1,500 features; corridor included in full since Dec 14, 2026). An exam is not a guaranteed sale.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
@@ -8291,11 +8294,11 @@ var LAYERS = [
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
         "rgba(220,38,38,0.85);border-color:#450a0a'></span>" +
-        "Solid red fill = to be auctioned — identified upcoming sale (24; January tracts in layer above)</div>";
+        "Solid red fill = to be auctioned — identified upcoming sale (29; January tracts in layer above)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:transparent;" +
         "border:2px solid #111827'></span>" +
-        "Black edge = inside the Arrowhead reroute corridor (219)</div>";
+        "Black edge = inside the Arrowhead reroute corridor (1,500)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
         "rgba(107,114,128,0.15);border:1px dashed #374151'></span>" +
@@ -8305,18 +8308,17 @@ var LAYERS = [
     },
   },
   {
-    /* Statewide timber, PAST (Paul, Nov 16, 2026): 361 sold /
-       completed sales in the 2-mile corridor — county sales 317
-       + USFS EDW 44. OFF by default and LAZY: historical
-       context. Style is timberStyle: one red family for every
-       seller, past is a dashed red outline with only a faint
-       fill, so past reads as past at a glance — except the
-       35 past sales inside the Arrowhead reroute corridor,
+    /* Statewide timber, PAST (Paul, Nov 16, 2026): 428 sold /
+       completed sales in the 2-mile + Arrowhead reroute
+       corridors (Dec 14, 2026) — county sales 337 + USFS EDW 91.
+       OFF by default and LAZY: historical context. Style is
+       timberStyle: dashed gray outline, faint gray fill —
+       except the 101 past sales inside the reroute corridor,
        which fill darkest solid red (Nov 19, 2026, Paul).
        The toggle's swatch is the same bright red, faded. */
     id: "logpast", label: "Auctioned — past timber sales",
     subgroup: "Timber sales",
-    title: "Already auctioned — sold/completed timber sales statewide along the trail. Dashed gray outline with faint gray fill = auctioned/past. Black edge = inside the Arrowhead reroute corridor.",
+    title: "Already auctioned — sold/completed timber sales statewide along the trail and inside the Arrowhead reroute corridor (428). Dashed gray outline with faint gray fill = auctioned/past. Black edge = inside the Arrowhead reroute corridor.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
@@ -11308,7 +11310,7 @@ function legendHtml() {
      recolored Dec 14, 2026 — more red over the base maps):
      one red family for every seller; bright red is examined
      for future sale, deeper red is identified for sale
-     (Nov 18, 2026 — 24 upcoming sales), darkest solid red is
+     (29 upcoming sales, Dec 14, 2026), darkest solid red is
      inside the Arrowhead reroute corridor, a dashed faint red
      outline is past. The seller is named in each popup's
      first line, not by color. */

@@ -32,16 +32,22 @@ pull-log-2026-11-16.md for detail — do not re-chase these blindly):
   no timber-sale GIS service found; their sales (if any) are
   auction-notice/PDF or human-route only.
 
-Corridor: the statewide NCT line (site/data/trail-minnesota.geojson,
-348 features, 566.12 mi) buffered by 2 miles (3,218.69 m) — the same
-corridor the build-out viewer's motorized clip and
-scripts/pull-motorized-mn-corridor.py use. A sale/stand counts when
-its polygon INTERSECTS the buffer (not centroid-in-buffer).
+Corridor: UNION of (a) the statewide NCT line
+(site/data/trail-minnesota.geojson, 348 features, 566.12 mi) buffered
+by 2 miles (3,218.69 m) — the same corridor the build-out viewer's
+motorized clip and scripts/pull-motorized-mn-corridor.py use — and
+(b) the Arrowhead reroute corridor polygon
+(site/data/arrowhead-reroute-polygon.geojson), added Dec 14, 2026
+(Paul: "the timber sales layers should also be included for the
+arrowhead reroute") so assessed/past/upcoming timber inside the
+reroute corridor is included even where it lies more than 2 miles
+from the current trail. A sale/stand counts when its polygon
+INTERSECTS the union (not centroid-in-corridor).
 
 Regions (county of the feature centroid, via TIGERweb county polygons):
 - west: Wilkin, Otter Tail, Becker, Hubbard, Clearwater
   (ND border to Itasca State Park)
-- central: Cass, Itasca (Chippewa NF stretch)
+- central: Cass, Itasca, Aitkin (Chippewa NF / reroute west end)
 - arrowhead: St. Louis, Carlton, Lake, Cook (Superior NF / BRT stretch)
 
 Output: site/data/timber-sales-minnesota.geojson — ONE file, with a
@@ -100,7 +106,7 @@ CLEARWATER = ("https://map.co.clearwater.mn.us/arcgis/rest/services/"
               "Forestry/PreRX_Appraisals/FeatureServer/0")
 
 WEST = {"Wilkin", "Otter Tail", "Becker", "Hubbard", "Clearwater"}
-CENTRAL = {"Cass", "Itasca"}
+CENTRAL = {"Cass", "Itasca", "Aitkin"}  # Aitkin enters via reroute polygon (Dec 14, 2026)
 ARROWHEAD = {"St. Louis", "Carlton", "Lake", "Cook"}
 
 
@@ -136,8 +142,19 @@ def build_corridor():
     union = unary_union(lines)
     corridor_km = to_km_geom(union).buffer(BUFFER_KM)
     corridor = to_lonlat_geom(corridor_km)
+    # Arrowhead reroute corridor (Paul, Dec 14, 2026): union the
+    # reroute polygon in, so timber inside it is pulled even where
+    # the reroute runs >2 mi from the current trail line. The
+    # polygon is already a corridor (not a line), so no buffer.
+    reroute = json.load(open(os.path.join(
+        REPO, "site", "data", "arrowhead-reroute-polygon.geojson")))
+    reroute_geom = unary_union(
+        [shape(f["geometry"]) for f in reroute["features"]])
+    if not reroute_geom.is_valid:
+        reroute_geom = reroute_geom.buffer(0)
+    corridor = unary_union([corridor, reroute_geom])
     os.makedirs(WORK, exist_ok=True)
-    with open(os.path.join(WORK, "corridor-2mi.geojson"), "w") as fh:
+    with open(os.path.join(WORK, "corridor-2mi-plus-reroute.geojson"), "w") as fh:
         json.dump({"type": "FeatureCollection", "features": [
             {"type": "Feature", "properties": {"buffer_km": BUFFER_KM},
              "geometry": mapping(corridor)}]}, fh)
@@ -455,11 +472,15 @@ def main():
         "type": "FeatureCollection",
         "metadata": {
             "dataset": ("Timber sales + DNR stand exams along the full "
-                        "Minnesota North Country Trail — 2-mile corridor"),
-            "corridor": ("Statewide NCT line (site/data/trail-minnesota."
-                         "geojson, 348 features, 566.12 mi) buffered 2 mi "
-                         "(3,218.69 m); a feature counts when its polygon "
-                         "intersects the buffer"),
+                        "Minnesota North Country Trail — 2-mile corridor "
+                        "plus Arrowhead reroute corridor"),
+            "corridor": ("UNION of statewide NCT line (site/data/trail-"
+                         "minnesota.geojson, 348 features, 566.12 mi) "
+                         "buffered 2 mi (3,218.69 m) and the Arrowhead "
+                         "reroute corridor polygon (site/data/arrowhead-"
+                         "reroute-polygon.geojson, added Dec 14, 2026); "
+                         "a feature counts when its polygon intersects "
+                         "the union"),
             "programs": {
                 "county-sale": "Sold/appraised county timber sales "
                                "(Cass, Hubbard, Becker, Clearwater)",
@@ -473,7 +494,7 @@ def main():
             "regions": {
                 "west": "Wilkin, Otter Tail, Becker, Hubbard, Clearwater "
                         "(ND border to Itasca State Park)",
-                "central": "Cass, Itasca (Chippewa NF stretch)",
+                "central": "Cass, Itasca, Aitkin (Chippewa NF / reroute west end)",
                 "arrowhead": "St. Louis, Carlton, Lake, Cook "
                              "(Superior NF / Border Route stretch)",
             },
