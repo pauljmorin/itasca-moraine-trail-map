@@ -2810,3 +2810,22 @@ body.present .pop-zoom-hint { font-size: 0.9rem; }
   color: var(--ink-soft);
   margin: 2px 0 0;
 }
+
+/* Chapter board presets (Paul, Dec 15, 2026): one-click chapter
+   framing + board layers for board members of all Minnesota
+   chapters. Buttons wrap; the active chapter is filled. */
+.chapter-preset-intro { font-size: 0.85rem; color: var(--ink-soft);
+  margin: 4px 0 8px; }
+.chapter-presets { display: flex; flex-wrap: wrap; gap: 6px;
+  margin: 0 0 8px; }
+.chapter-presets button { font: inherit; font-size: 0.82rem;
+  padding: 6px 10px; border: 1px solid var(--paper-line);
+  border-radius: 999px; background: #fff; color: var(--ink);
+  cursor: pointer; }
+.chapter-presets button:hover { background: var(--paper-hover); }
+.chapter-presets button[aria-pressed="true"] {
+  background: var(--trail-deep); border-color: var(--trail-deep);
+  color: #fff; font-weight: 650; }
+.chapter-preset-note { font-size: 0.82rem; line-height: 1.45;
+  background: var(--header-tint); border: 1px solid #b9cba5;
+  border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; }
