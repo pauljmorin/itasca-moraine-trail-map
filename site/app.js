@@ -73,6 +73,80 @@ var CHAPTER_NAMES = {
   BRT: "Border Route Trail",
 };
 
+
+/* Chapter board presets (Paul, Dec 15, 2026): one click (or a
+   #chapter=<code> link) frames a Minnesota chapter and turns on
+   the board layers, with their toggles revealed in the panel —
+   the Dec 14 failure mode was a link whose layers were on but
+   whose toggles were hidden in collapsed groups. Bounds are
+   measured from the chapter-tagged features in
+   data/trail-minnesota.geojson (NCTA official line), except
+   Star of the North (data/trail-stn.geojson, MN-84 to Hwy 6 —
+   the service tags most of that trail ARW) and Arrowhead
+   (framed east of Hwy 6 for the same reason). Border Route
+   bounds are its NCT-tagged extent; Superior Hiking bounds are
+   the DNR state-park file's extent, which is partial (see note).
+   Parcels stay OFF in every preset (owner-name policy layer,
+   opt-in); past timber sales stay OFF (board view, Dec 14);
+   red = to be auctioned, amber = assessed for future sale,
+   dashed gray = already auctioned. NCTA mile markers are the
+   authoritative mileage; chainage is derived and ITM-only. */
+var CHAPTER_PRESETS = [
+  { code: "mwp", name: "Minnesota Waters and Prairie",
+    bounds: [[46.2534, -96.7163], [46.7184, -95.7103]] },
+  { code: "llc", name: "Laurentian Lakes",
+    bounds: [[46.7184, -95.7191], [47.1743, -94.8770]] },
+  { code: "itm", name: "Itasca Moraine",
+    bounds: [[46.9913, -95.2191], [47.1815, -94.2502]],
+    on: ["stretches", "gaps", "boundaries", "loops", "chainage",
+         "chapterplaces"] },
+  { code: "stn", name: "Star of the North",
+    bounds: [[47.0388, -94.2100], [47.1359, -93.8465]],
+    on: ["trail-stn", "campsites-stn"],
+    note: "Framed MN-84 to Highway 6 from the Star of the North " +
+      "selection line; the NCTA service tags most of this trail " +
+      "as Arrowhead, so the chapter attribute alone would " +
+      "misframe it." },
+  { code: "arw", name: "Arrowhead",
+    bounds: [[47.0987, -93.8570], [47.8485, -92.0933]],
+    on: ["reroute-arrowhead", "campsites-arrowhead"],
+    note: "Framed east of Highway 6 (Arrowhead proper). West of " +
+      "there the same tread is the Star of the North chapter, " +
+      "though the NCTA service tags it Arrowhead." },
+  { code: "ely", name: "Ely Northwoods",
+    bounds: [[47.8304, -92.0941], [47.9318, -91.7555]] },
+  { code: "kek", name: "Kekekabic Trail",
+    bounds: [[47.9295, -91.7555], [48.0917, -90.8247]],
+    on: ["bwca-portages"] },
+  { code: "brt", name: "Border Route Trail",
+    bounds: [[47.9865, -90.8254], [48.1022, -89.9335]],
+    on: ["brt"] },
+  { code: "sht", name: "Superior Hiking Trail",
+    bounds: [[46.6660, -92.3077], [47.9991, -89.8974]],
+    on: ["sht"],
+    note: "Partner trail, partial line: the file is the DNR " +
+      "state-park portions only (about 146 of 310 published " +
+      "miles), so gaps in the line are gaps in the source, " +
+      "not in the trail." },
+];
+var BOARD_LAYERS_ON = ["trail-minnesota", "trail", "termini",
+  "milemarkers", "alerts", "alerts-mn-lines", "logjanuary",
+  "logplanned", "gov-owned", "places"];
+var BOARD_LAYERS_OFF = ["logpast", "parcels", "parcels-arrowhead",
+  "parcels-stn", "assets", "treeheight"];
+/* Itasca Moraine inventory layers: on only in the ITM preset,
+   off elsewhere so another chapter's board is not shown ITM
+   adoption data as if it were theirs. */
+var ITM_ONLY_LAYERS = ["stretches", "gaps", "boundaries", "loops",
+  "chainage", "chapterplaces"];
+var currentChapter = null;
+function chapterPreset(code) {
+  for (var i = 0; i < CHAPTER_PRESETS.length; i++) {
+    if (CHAPTER_PRESETS[i].code === code) return CHAPTER_PRESETS[i];
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------- map */
 
 /* Shareable view (Paul, Nov 12, 2026): a #view=lat,lng,zoom link
@@ -95,6 +169,19 @@ var initialView = (function () {
 var map = L.map("map", initialView ?
   { center: initialView.center, zoom: initialView.zoom } :
   { center: [47.02, -94.95], zoom: 10 });
+/* A #chapter= link frames that chapter on first paint (the
+   layer side of the preset is applied in applyHash, once the
+   toggles exist). An explicit #view= still wins the framing. */
+(function frameInitialChapter() {
+  if (initialView) return;
+  var m = /chapter=([a-z]+)/.exec(location.hash || "");
+  var preset = m ? chapterPreset(m[1]) : null;
+  if (!preset) return;
+  currentChapter = preset.code;
+  try {
+    map.fitBounds(preset.bounds, { padding: [24, 24] });
+  } catch (e) {}
+})();
 
 /* Zoom ceiling (Paul, Nov 11, 2026 — "one more notch"): each base
    goes one level past its server's native max and upscales the
@@ -10644,9 +10731,11 @@ function writeShareHash() {
      topo, and coordinates go to 4 decimals (~11 m, plenty for a
      trail map). Old links with v=/base=/5 decimals still open:
      the reader only acts on params that are present. */
-  var parts = [
+  var parts = [];
+  if (currentChapter) parts.push("chapter=" + currentChapter);
+  parts.push(
     "view=" + c.lat.toFixed(4) + "," + c.lng.toFixed(4) + "," +
-      map.getZoom()];
+      map.getZoom());
   var baseCode = (currentBase && currentBase.code ?
     currentBase.code : "topo");
   if (baseCode !== "topo") parts.push("base=" + baseCode);
@@ -10900,6 +10989,107 @@ wireCanopyHover();
   });
 })();
 
+
+/* Chapter board presets: apply + buttons (Paul, Dec 15, 2026).
+   Applying a preset turns the board layers on, the past-sales /
+   parcels / ITM-inventory layers off (except ITM's own), reveals
+   every affected toggle by expanding its collapsed group and
+   subgroup, opens the Legend, and writes a plain-language note
+   in the panel. A #layers= token in the same link still wins
+   over the preset (applyHash runs the preset first). */
+function revealToggle(def) {
+  var el = def && def._label;
+  while (el && el !== togglesEl) {
+    if (el.classList && el.classList.contains("collapsed")) {
+      el.classList.remove("collapsed");
+      var head = el.previousElementSibling;
+      var btn = head ? head.querySelector(".tog-expand") : null;
+      if (btn) { btn.textContent = "\u25be";
+        btn.setAttribute("aria-expanded", "true"); }
+    }
+    el = el.parentElement;
+  }
+}
+function setLayerOn(id, on) {
+  var def = layerById(id);
+  if (!def || !def.box) return;
+  def.box.checked = !!on;
+  if (on) { ensureLayer(def, false); revealToggle(def); }
+  else if (def.layer) { map.removeLayer(def.layer); }
+}
+function applyChapterPreset(code, fit) {
+  var preset = chapterPreset(code);
+  if (!preset) return false;
+  currentChapter = preset.code;
+  BOARD_LAYERS_ON.forEach(function (id) { setLayerOn(id, true); });
+  BOARD_LAYERS_OFF.forEach(function (id) { setLayerOn(id, false); });
+  /* Parcels stay off, but their toggle is revealed so a board
+     member can turn the owner-name layer on deliberately. */
+  revealToggle(layerById("parcels"));
+  if (preset.code !== "itm") {
+    ITM_ONLY_LAYERS.forEach(function (id) { setLayerOn(id, false); });
+  }
+  if (preset.code !== "stn") setLayerOn("trail-stn", false);
+  (preset.on || []).forEach(function (id) { setLayerOn(id, true); });
+  if (fit) {
+    try { map.fitBounds(preset.bounds, { padding: [24, 24] }); }
+    catch (e) {}
+  }
+  var btns = document.querySelectorAll("#chapter-presets button");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].setAttribute("aria-pressed",
+      btns[i].getAttribute("data-chapter") === preset.code ?
+        "true" : "false");
+  }
+  var note = document.getElementById("chapter-preset-note");
+  if (note) {
+    note.hidden = false;
+    note.textContent = preset.name + " board view: trail, " +
+      "chapter boundaries, NCTA mile markers (the authoritative " +
+      "mileage), trail alerts and reroutes, timber to be " +
+      "auctioned (red) and assessed for future sale (amber), " +
+      "government-owned lands, and NCTA Places are on; their " +
+      "toggles are open in the panel below. Already-auctioned " +
+      "timber (dashed gray) and parcels (owner name only) are " +
+      "off — turn them on in the panel if needed." +
+      (preset.code === "itm" ?
+        " Chainage here is derived miles from the chapter's " +
+        "west end, not NCTA mileage." : "") +
+      (preset.note ? " " + preset.note : "");
+  }
+  /* Open the Legend directly, not via btn.click(): on a
+     #chapter= load this runs before the corner-UI wiring at
+     the end of the file, so the button has no listener yet. */
+  var legendCard = document.getElementById("legend-card");
+  var legendBtn = document.getElementById("btn-legend");
+  if (legendCard) legendCard.hidden = false;
+  if (legendBtn) {
+    legendBtn.setAttribute("aria-pressed", "true");
+    legendBtn.classList.add("active");
+  }
+  document.body.setAttribute("data-chapter-preset", preset.code);
+  syncCampingBox();
+  syncAlertsBox();
+  writeShareHash();
+  return true;
+}
+(function buildChapterPresets() {
+  var host = document.getElementById("chapter-presets");
+  if (!host) return;
+  CHAPTER_PRESETS.forEach(function (preset) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = preset.name;
+    b.setAttribute("data-chapter", preset.code);
+    b.setAttribute("aria-pressed", "false");
+    b.title = "Board view: " + preset.name;
+    b.addEventListener("click", function () {
+      applyChapterPreset(preset.code, true);
+    });
+    host.appendChild(b);
+  });
+})();
+
 /* Optional URL hash — the shareable view (Paul, Nov 12, 2026;
    full format documented at writeShareHash):
    #view=lat,lon,zoom opens at that view instead of fitting the
@@ -10916,6 +11106,12 @@ var requestedView = null;
   if (vm) {
     requestedView = [parseFloat(vm[1]), parseFloat(vm[2])];
     requestedView.push(parseFloat(vm[3]));
+  }
+  var cm = /chapter=([a-z]+)/.exec(hash);
+  if (cm && chapterPreset(cm[1])) {
+    /* Preset first; #layers= tokens below override it. Framing:
+       #view= wins if present, else the chapter bounds. */
+    applyChapterPreset(cm[1], !vm);
   }
   var bm = /base=([a-z0-9\-]+)/.exec(hash);
   if (bm) {
@@ -11090,6 +11286,11 @@ function ensureLayer(def, announce) {
         if (requestedView) {
           map.setView([requestedView[0], requestedView[1]],
                       requestedView[2]);
+        } else if (currentChapter && chapterPreset(currentChapter)) {
+          try {
+            map.fitBounds(chapterPreset(currentChapter).bounds,
+              { padding: [24, 24] });
+          } catch (e) {}
         } else {
           /* Pad generously (UX P1): the east terminus label reaches
              ~90 px past its anchor and was clipped at the viewport
@@ -11336,17 +11537,18 @@ function legendHtml() {
      first line, not by color. */
   add("", "<strong>Timber sales</strong>");
   add("<span class='swatch fill' style='background:" +
-    "rgba(239,68,68,0.55);border:1px solid #991b1b'></span>",
-    "Bright red fill = examined for future sale (watch list)");
+    "rgba(220,38,38,0.65);border:1px solid #450a0a'></span>",
+    "Solid red fill = to be auctioned (identified upcoming sale; " +
+    "darkest red = January 2027 legal unit crosses the trail)");
   add("<span class='swatch fill' style='background:" +
-    "rgba(185,28,28,0.85);border:1px solid #450a0a'></span>",
-    "Deeper red fill = identified for sale (upcoming sale)");
-  add("<span class='swatch fill' style='background:#7f1d1d;" +
-    "border:1px solid #450a0a'></span>",
-    "Darkest solid red = inside the Arrowhead reroute corridor");
+    "rgba(245,158,11,0.60);border:1px solid #92400e'></span>",
+    "Amber fill = assessed for future sale — watch list, not yet a sale");
+  add("<span class='swatch fill' style='background:transparent;" +
+    "border:2px solid #111827'></span>",
+    "Black edge = inside the Arrowhead reroute corridor");
   add("<span class='swatch fill' style='background:" +
     "rgba(107,114,128,0.15);border:1px dashed #374151'></span>",
-    "Dashed faint red outline = past (sold)");
+    "Dashed gray outline = already auctioned (past/sold)");
   add("", "<strong>Trail alerts</strong>");
   add("<span class='swatch alert'></span>",
     "Trail alert — closure, storm damage, reroute (NCTA)");
