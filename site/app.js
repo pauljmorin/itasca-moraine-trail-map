@@ -1690,6 +1690,7 @@ var trailCasingLayer = null, trailCoreLayer = null;
 var stretchCasingLayer = null, stretchLinesLayer = null;
 var gapCasingLayer = null, gapCoreLayer = null, gapsGroupRef = null;
 var accessLayerRef = null, roadsGroupRef = null, parcelsLayerRef = null;
+var timberLayerRefs = []; /* restyled on zoom: outline weight scales (Paul, Dec 14) */
 var printMode = false;
 var winterMode = false;
 
@@ -1715,6 +1716,9 @@ function applyZoomStyles() {
     roadsGroupRef.eachLayer(function (l) { l.setStyle(roadStyle); });
   }
   if (parcelsLayerRef) parcelsLayerRef.setStyle(parcelStyle);
+  timberLayerRefs.forEach(function (l) {
+    l.setStyle(l._timberStyleFn);
+  });
   /* §2.5: section ticks fade to 0.55 in band Z1 and are not
      rendered at z ≤ 8; termini ticks are unchanged. */
   var tickOp = z <= 8 ? 0 : (currentBand === 1 ? 0.55 : 1);
@@ -2903,6 +2907,16 @@ function timberIsUpcomingSale(p) {
    `in_reroute_polygon` property set by
    scripts/add_timber_reroute_flag.py; it beats the timing
    rules, so a past sale in the polygon is darkest red too. */
+/* Outline weight scales with zoom (Paul, Dec 14, 2026): Leaflet
+   weights are screen pixels, so a fixed 1.75 stays thick zoomed
+   out and swallows small polygons. Step down as zoom drops. */
+function timberWeight() {
+  var z = map.getZoom();
+  if (z >= 13) return 1.75;
+  if (z >= 11) return 1.25;
+  if (z >= 9) return 0.75;
+  return 0.5;
+}
 function timberStyle(f) {
   /* Three statuses, three unmistakable treatments (Paul, Dec 14,
      2026): TO BE AUCTIONED = solid red; ASSESSED for future
@@ -2914,15 +2928,15 @@ function timberStyle(f) {
   var corridor = !!p.in_reroute_polygon;
   var base;
   if (timberIsUpcomingSale(p)) {
-    base = { color: TIMBER_SALE_EDGE, weight: 1.75,
+    base = { color: TIMBER_SALE_EDGE, weight: timberWeight(),
       fillColor: TIMBER_SALE_FILL, fillOpacity: 0.85 };
   } else if (p.timing === "planned") {
     var y = p.year;
     var op = (typeof y === "number" && y >= 2024) ? 0.60 : 0.45;
-    base = { color: TIMBER_EDGE, weight: 1.75,
+    base = { color: TIMBER_EDGE, weight: timberWeight(),
       fillColor: TIMBER_FILL, fillOpacity: op };
   } else {
-    base = { color: TIMBER_PAST_EDGE, weight: 1.75, dashArray: "5 4",
+    base = { color: TIMBER_PAST_EDGE, weight: timberWeight(), dashArray: "5 4",
       fillColor: TIMBER_PAST_FILL, fillOpacity: 0.15 };
   }
   if (corridor) { base.color = "#111827"; } /* same weight: colour, not thickness, marks corridor (Paul, Dec 14) */
@@ -8204,7 +8218,7 @@ var LAYERS = [
         renderer: canvasFor(),
         style: function (f) {
           var cross = (f.properties || {}).crosses_trail;
-          return { color: "#450a0a", weight: 1.75,
+          return { color: "#450a0a", weight: timberWeight(),
             fillColor: cross ? "#7f1d1d" : "#dc2626",
             fillOpacity: cross ? 0.85 : 0.55 };
         },
@@ -8212,6 +8226,8 @@ var LAYERS = [
           bindPop(l, logJan27Popup(f));
         },
       });
+      layer._timberStyleFn = layer.options.style;
+      timberLayerRefs.push(layer);
       return layer;
     },
     panelExtra: function (label) {
@@ -8277,6 +8293,8 @@ var LAYERS = [
         style: timberStyle,
         onEachFeature: function (f, l) { bindPop(l, logStatewidePopup(f)); },
       });
+      layer._timberStyleFn = timberStyle;
+      timberLayerRefs.push(layer);
       return layer;
     },
     /* Panel key (Paul, Nov 16, 2026 — past / future only):
@@ -8336,6 +8354,8 @@ var LAYERS = [
         style: timberStyle,
         onEachFeature: function (f, l) { bindPop(l, logStatewidePopup(f)); },
       });
+      layer._timberStyleFn = timberStyle;
+      timberLayerRefs.push(layer);
       return layer;
     },
   },
