@@ -1397,6 +1397,33 @@ neither mileage reckoning above.
 
 ## Timber sales — statewide along the trail (added 2026-11-16)
 
+- **Arrowhead reroute extension (Paul, Dec 14, 2026 — "the
+  timber sales layers should also be included for the arrowhead
+  reroute"):** `build_corridor()` in
+  `scripts/pull_timber_sales_statewide.py` now clips to the UNION
+  of the 2-mile trail buffer and
+  `site/data/arrowhead-reroute-polygon.geojson`, so timber inside
+  the reroute corridor is included even >2 mi from the current
+  trail. Re-pulled Dec 14, 2026, then
+  `scripts/add_timber_timing.py` + `scripts/add_timber_reroute_flag.py`
+  re-run (that order). **Before → after: 1,551 → 2,835 features**
+  (+1,284; 91,454.3 → 196,019.0 ac). Of the after set, 1,554
+  intersect the 2-mile buffer (the +3 over Nov 16 is source
+  refresh drift) and **1,281 enter purely via the reroute
+  polygon** (planned 1,215 / past 66; DNR 10-yr 1,091, annual
+  121, USFS EDW 50, county-sale 19; St. Louis 686, Itasca 541,
+  Cass 52, Aitkin 2 — Aitkin is new, region central). Timing:
+  planned 1,190 → 2,407, past 361 → 428. Upcoming identified
+  sales: 24 → 29 (25 county + 4 EDW). Inside the reroute
+  polygon: 219 → 1,500 flagged (planned 1,399 / past 101).
+  Regions after: west 684, central 1,142, arrowhead 1,009.
+  Programs after: county-sale 362, usfs-edw-sale 95,
+  dnr-stand-exam-10yr 2,168, dnr-stand-exam-annual 210. No
+  duplicate source records: 14 feature pairs share a geometry
+  but carry distinct permits/stand keys (re-sales / split
+  stands; 13 such pairs pre-date the extension). File ~11 MB.
+  The Nov 16/18/19 counts below are the pre-extension record.
+
 - **What:** timber sales AND planned stand exams along the
   whole Minnesota NCT — the chapter logging layers (Cass /
   Hubbard / Becker / Clearwater + Chippewa EDW, corridor clip
@@ -1528,7 +1555,7 @@ neither mileage reckoning above.
 - **Owner / publisher:** USDA Forest Service; Minnesota DNR,
   Division of Forestry; Cass / Hubbard / Becker / Clearwater
   County forestry. All public data.
-- **Vintage:** pulled 2026-11-16. Cass sales 2007–2026
+- **Vintage:** pulled 2026-11-16; re-pulled 2026-12-14 with the reroute-corridor union (above). Cass sales 2007–2026
   (211 of 271 pre-2020); EDW fy_award 2001–2025; STH se_year
   2021–2030; ASEL plan_year 2027 for 85 of 89. Becker
   county-wide count drifted 139 → 137 between calls
