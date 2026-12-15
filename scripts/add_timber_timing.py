@@ -23,14 +23,12 @@ Rule, in order:
      a cut happened). Year-null features decided by this fallback
      are counted as AMBIGUOUS and reported.
 
-Expected counts (2026-11-16): planned 1,190 (exams 1,166 + Cass
-year-null 8 + Becker closed-No 1 + Becker closed-null/year-null 14
-+ EDW MARBLES year-null 1); past 361. Ambiguous: 23 (Cass 8,
-Becker 14, EDW 1) — all placed in planned, per the rule above.
-
-Control numbers (must not change): 1,551 features; program counts
-county-sale 340 / usfs-edw-sale 45 / dnr-stand-exam-10yr 1,077 /
-dnr-stand-exam-annual 89; total acres 91,454.3.
+Counts are NOT hardcoded: the Dec 14, 2026 re-pull extended the
+corridor to the Arrowhead reroute polygon, so totals move with each
+pull. The control is conservation — feature count, program/region
+counts and total acres identical before and after this patch, and
+planned + past = total. (2026-11-16 baseline: 1,551 features,
+planned 1,190 / past 361, 91,454.3 ac.)
 """
 
 import json
@@ -101,12 +99,11 @@ def main():
     after_regions = Counter(f["properties"].get("region") for f in cfeats)
     after_acres = round(
         sum(f["properties"].get("acres") or 0 for f in cfeats), 1)
-    assert len(cfeats) == 1551, len(cfeats)
+    assert len(cfeats) == len(feats), (len(feats), len(cfeats))
     assert after_programs == before_programs, (before_programs, after_programs)
     assert after_regions == before_regions, (before_regions, after_regions)
-    assert after_acres == before_acres == 91454.3, (before_acres, after_acres)
-    assert timing["planned"] == 1190, timing
-    assert timing["past"] == 361, timing
+    assert after_acres == before_acres, (before_acres, after_acres)
+    assert timing["planned"] + timing["past"] == len(cfeats), timing
 
     print("features:", len(cfeats))
     print("timing:", dict(timing))
