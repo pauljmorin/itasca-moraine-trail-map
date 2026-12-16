@@ -165,7 +165,11 @@
        corner buttons, toggled by app.js; both cards start closed. -->
   <div id="corner-ui">
     <div id="legend-card" class="corner-card" hidden>
-      <h2>Legend</h2>
+      <div class="corner-card-head">
+        <h2>Legend</h2>
+        <button type="button" id="legend-close"
+          aria-label="Close legend" title="Close legend">&times;</button>
+      </div>
       <div id="legend"><!-- legend injected by app.js --></div>
     </div>
     <div id="corner-buttons">

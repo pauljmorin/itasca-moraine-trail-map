@@ -11746,6 +11746,22 @@ function legendHtml() {
     });
   }
   wire("btn-legend", "legend-card");
+  /* Visible close on the card itself (Paul, Dec 15, 2026), plus
+     Escape. Both route through the same state as the toggle. */
+  function closeLegend() {
+    var card = document.getElementById("legend-card");
+    var btn = document.getElementById("btn-legend");
+    if (card) card.hidden = true;
+    if (btn) {
+      btn.setAttribute("aria-pressed", "false");
+      btn.classList.remove("active");
+    }
+  }
+  var closeBtn = document.getElementById("legend-close");
+  if (closeBtn) closeBtn.addEventListener("click", closeLegend);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeLegend();
+  });
 })();
 
 /* ---------------------------------------------------------- gazetteer
