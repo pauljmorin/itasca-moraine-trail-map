@@ -1,62 +1,104 @@
 {
- "test": true,
+ "test": false,
  "date": "2026-12-16",
  "source": "MnGeo parcel compilation via parcels-arrowhead.geojson; NCTA trail line ARW east of Hwy 6",
  "note": "Owner names withheld from public layer. Status = trail on parcel, agreement unknown (no easement join yet). Miles approx.",
  "board": [
   {
    "ownership_class": "unknown",
-   "parcels": 216,
+   "parcels": 24569,
    "trail_miles": 24.6,
-   "acres": 2727
-  },
-  {
-   "ownership_class": "state",
-   "parcels": 38,
-   "trail_miles": 9.75,
-   "acres": 2883
-  },
-  {
-   "ownership_class": "federal-usfs",
-   "parcels": 11,
-   "trail_miles": 8.8,
-   "acres": 6110
+   "acres": 320041,
+   "crossed_parcels": 216,
+   "crossed_acres": 2727
   },
   {
    "ownership_class": "private-other",
-   "parcels": 40,
+   "parcels": 15411,
    "trail_miles": 4.78,
-   "acres": 813
+   "acres": 154710,
+   "crossed_parcels": 40,
+   "crossed_acres": 813
   },
   {
    "ownership_class": "county-tax-forfeited",
-   "parcels": 12,
+   "parcels": 2039,
    "trail_miles": 2.38,
-   "acres": 599
+   "acres": 106865,
+   "crossed_parcels": 12,
+   "crossed_acres": 599
   },
   {
-   "ownership_class": "municipal",
-   "parcels": 7,
-   "trail_miles": 0.89,
-   "acres": 168
+   "ownership_class": "federal-usfs",
+   "parcels": 783,
+   "trail_miles": 8.8,
+   "acres": 106522,
+   "crossed_parcels": 11,
+   "crossed_acres": 6110
+  },
+  {
+   "ownership_class": "state",
+   "parcels": 1012,
+   "trail_miles": 9.75,
+   "acres": 81475,
+   "crossed_parcels": 38,
+   "crossed_acres": 2883
   },
   {
    "ownership_class": "federal-other",
-   "parcels": 3,
+   "parcels": 259,
    "trail_miles": 0.57,
-   "acres": 110
+   "acres": 15998,
+   "crossed_parcels": 3,
+   "crossed_acres": 110
+  },
+  {
+   "ownership_class": "municipal",
+   "parcels": 388,
+   "trail_miles": 0.89,
+   "acres": 5184,
+   "crossed_parcels": 7,
+   "crossed_acres": 168
   },
   {
    "ownership_class": "county",
-   "parcels": 1,
+   "parcels": 87,
    "trail_miles": 0.26,
-   "acres": 87
+   "acres": 1980,
+   "crossed_parcels": 1,
+   "crossed_acres": 87
+  },
+  {
+   "ownership_class": "private-industrial",
+   "parcels": 49,
+   "trail_miles": 0.0,
+   "acres": 1762,
+   "crossed_parcels": 0,
+   "crossed_acres": 0
   },
   {
    "ownership_class": "private-conservation",
-   "parcels": 2,
+   "parcels": 17,
    "trail_miles": 0.25,
-   "acres": 48
+   "acres": 505,
+   "crossed_parcels": 2,
+   "crossed_acres": 48
+  },
+  {
+   "ownership_class": "utility-rail",
+   "parcels": 31,
+   "trail_miles": 0.0,
+   "acres": 328,
+   "crossed_parcels": 0,
+   "crossed_acres": 0
+  },
+  {
+   "ownership_class": "tribal",
+   "parcels": 4,
+   "trail_miles": 0.0,
+   "acres": 74,
+   "crossed_parcels": 0,
+   "crossed_acres": 0
   }
  ],
  "planner_gaps_top25": [
@@ -64,7 +106,6 @@
    "parcel_id": "91-010-9000",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "111",
    "acres": 171.55,
    "trail_miles": 0.925,
    "status": "trail-on-parcel-agreement-unknown"
@@ -73,7 +114,6 @@
    "parcel_id": "05-020-4100",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "111",
    "acres": 0.68,
    "trail_miles": 0.584,
    "status": "trail-on-parcel-agreement-unknown"
@@ -82,7 +122,6 @@
    "parcel_id": "02-034-4301",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 31.11,
    "trail_miles": 0.478,
    "status": "trail-on-parcel-agreement-unknown"
@@ -91,7 +130,6 @@
    "parcel_id": "91-015-1300",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "720",
    "acres": 39.11,
    "trail_miles": 0.448,
    "status": "trail-on-parcel-agreement-unknown"
@@ -100,7 +138,6 @@
    "parcel_id": "05-023-3301",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "670",
    "acres": 51.39,
    "trail_miles": 0.443,
    "status": "trail-on-parcel-agreement-unknown"
@@ -109,7 +146,6 @@
    "parcel_id": "05-028-1401",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "670",
    "acres": 37.02,
    "trail_miles": 0.419,
    "status": "trail-on-parcel-agreement-unknown"
@@ -118,7 +154,6 @@
    "parcel_id": "410-0021-00312",
    "county": "St. Louis",
    "ownership_class": "private-other",
-   "land_class": "Residential 1 Unit",
    "acres": 78.56,
    "trail_miles": 0.414,
    "status": "trail-on-parcel-agreement-unknown"
@@ -127,7 +162,6 @@
    "parcel_id": "05-027-2202",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "670",
    "acres": 27.77,
    "trail_miles": 0.397,
    "status": "trail-on-parcel-agreement-unknown"
@@ -136,7 +170,6 @@
    "parcel_id": "91-011-2301",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 33.85,
    "trail_miles": 0.38,
    "status": "trail-on-parcel-agreement-unknown"
@@ -145,7 +178,6 @@
    "parcel_id": "270-0020-03352",
    "county": "St. Louis",
    "ownership_class": "private-other",
-   "land_class": "Non-Comm Seasonal Residential Recreational",
    "acres": 22.68,
    "trail_miles": 0.379,
    "status": "trail-on-parcel-agreement-unknown"
@@ -154,7 +186,6 @@
    "parcel_id": "05-028-4300",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "670",
    "acres": 39.37,
    "trail_miles": 0.347,
    "status": "trail-on-parcel-agreement-unknown"
@@ -163,7 +194,6 @@
    "parcel_id": "91-015-1200",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "720",
    "acres": 39.18,
    "trail_miles": 0.341,
    "status": "trail-on-parcel-agreement-unknown"
@@ -172,7 +202,6 @@
    "parcel_id": "91-003-4101",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 26.35,
    "trail_miles": 0.325,
    "status": "trail-on-parcel-agreement-unknown"
@@ -181,7 +210,6 @@
    "parcel_id": "05-020-3301",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "201",
    "acres": 1.96,
    "trail_miles": 0.321,
    "status": "trail-on-parcel-agreement-unknown"
@@ -190,7 +218,6 @@
    "parcel_id": "02-036-2400",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "660",
    "acres": 39.71,
    "trail_miles": 0.317,
    "status": "trail-on-parcel-agreement-unknown"
@@ -199,7 +226,6 @@
    "parcel_id": "68-004-1102",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "204",
    "acres": 3.8,
    "trail_miles": 0.313,
    "status": "trail-on-parcel-agreement-unknown"
@@ -208,7 +234,6 @@
    "parcel_id": "91-021-4211",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "730",
    "acres": 14.5,
    "trail_miles": 0.303,
    "status": "trail-on-parcel-agreement-unknown"
@@ -217,7 +242,6 @@
    "parcel_id": "05-033-9000",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "111",
    "acres": 108.06,
    "trail_miles": 0.301,
    "status": "trail-on-parcel-agreement-unknown"
@@ -226,7 +250,6 @@
    "parcel_id": "91-011-2200",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 38.62,
    "trail_miles": 0.282,
    "status": "trail-on-parcel-agreement-unknown"
@@ -235,7 +258,6 @@
    "parcel_id": "91-003-1200",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 21.96,
    "trail_miles": 0.272,
    "status": "trail-on-parcel-agreement-unknown"
@@ -244,7 +266,6 @@
    "parcel_id": "91-003-1300",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 37.07,
    "trail_miles": 0.268,
    "status": "trail-on-parcel-agreement-unknown"
@@ -253,7 +274,6 @@
    "parcel_id": "410-0010-00670",
    "county": "St. Louis",
    "ownership_class": "private-other",
-   "land_class": "Residential 1 Unit",
    "acres": 39.05,
    "trail_miles": 0.267,
    "status": "trail-on-parcel-agreement-unknown"
@@ -262,7 +282,6 @@
    "parcel_id": "91-015-3201",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "776",
    "acres": 26.2,
    "trail_miles": 0.257,
    "status": "trail-on-parcel-agreement-unknown"
@@ -271,7 +290,6 @@
    "parcel_id": "68-004-4100",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "670",
    "acres": 5.16,
    "trail_miles": 0.256,
    "status": "trail-on-parcel-agreement-unknown"
@@ -280,14 +298,15 @@
    "parcel_id": "02-036-3200",
    "county": "Itasca",
    "ownership_class": "unknown",
-   "land_class": "660",
    "acres": 4.63,
    "trail_miles": 0.256,
    "status": "trail-on-parcel-agreement-unknown"
   }
  ],
  "totals": {
-  "parcels": 330,
+  "parcels": 44649,
+  "acres": 795445,
+  "crossed_parcels": 330,
   "trail_miles": 52.27
  }
 }

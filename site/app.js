@@ -1778,7 +1778,7 @@ var trailCasingLayer = null, trailCoreLayer = null;
 var stretchCasingLayer = null, stretchLinesLayer = null;
 var gapCasingLayer = null, gapCoreLayer = null, gapsGroupRef = null;
 var accessLayerRef = null, roadsGroupRef = null, parcelsLayerRef = null;
-var ownershipDotsRef = null; /* low-zoom centroid dots, ownership test */
+var ownershipDotsRef = null; /* low-zoom centroid dots, ownership */
 var timberLayerRefs = []; /* restyled on zoom: outline weight scales (Paul, Dec 14) */
 var printMode = false;
 var winterMode = false;
@@ -2192,9 +2192,9 @@ function parcelStyle(f) {
 }
 
 
-/* Arrowhead parcel ownership TEST (Paul, Dec 16, 2026): crossed
-   parcels only, colored by ownership class, dashed outline =
-   trail on parcel, agreement unknown (status hatch). Owner names
+/* Arrowhead parcel ownership (Paul, Dec 16, 2026): ALL parcels
+   intersecting reroute polygon, colored by ownership class, dashed
+   heavy outline = trail crosses parcel, agreement unknown. Owner names
    withheld from this public layer. */
 var OWNERSHIP_STYLES = {
   "federal-usfs": ["#1d4ed8","#1e3a8a"], "federal-other": ["#3b82f6","#1e40af"],
@@ -2215,15 +2215,17 @@ var OWNERSHIP_LABELS = {
 };
 function ownershipStyle(f){
   var c=OWNERSHIP_STYLES[f.properties.ownership_class]||OWNERSHIP_STYLES.unknown;
-  return {color:c[1],weight:2.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.85};
+  var crossed=f.properties.trail_miles>0;
+  return crossed?{color:c[1],weight:2.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.85}
+    :{color:c[1],weight:0.5,fillColor:c[0],fillOpacity:0.55};
 }
 function ownershipPopup(f){
   var p=f.properties;
-  return popKicker("Parcel ownership — test")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
+  return popKicker("Parcel ownership — Arrowhead reroute")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
     ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
     ["County",p.county],["Acres",p.acres],
     ["Trail miles on parcel",p.trail_miles],
-    ["Status","Trail on parcel — agreement unknown"],
+    ["Status",p.trail_miles>0?"Trail on parcel — agreement unknown":"In reroute polygon"],
     ["Source","MnGeo parcel compilation; owner name withheld"],
   ]);
 }
@@ -7763,6 +7765,7 @@ var LAYERS = [
          shouting over the section names. */
       var items = [];
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         if (f.properties.chapter_end || !f.properties.tick) return;
         var t = f.properties.tick;
         var casing = L.polyline([], { renderer: canvasFor(),
@@ -7803,6 +7806,7 @@ var LAYERS = [
       chainageGroupRef = group;
       chainageItems = [];
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var c = f.geometry.coordinates;
         var ll = L.latLng(c[1], c[0]);
         var ten = !!f.properties.every10;
@@ -7917,6 +7921,7 @@ var LAYERS = [
       var labelGroup = L.layerGroup();
       gapLabelGroupRef = labelGroup;
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var parts = featureLatLngs(f);
         if (!parts.length) return;
         var center = L.latLngBounds(parts[0]).getCenter();
@@ -8074,8 +8079,8 @@ var LAYERS = [
   },
   {
     id: "parcels-arrowhead-ownership",
-    label: "Parcels — Arrowhead ownership (test)",
-    title: "Crossed parcels by ownership class; dashed = agreement unknown; owner names withheld",
+    label: "Parcels — Arrowhead ownership",
+    title: "All reroute-polygon parcels by ownership class; dashed = trail crosses, agreement unknown; owner names withheld",
     file: "data/parcels-arrowhead-ownership.geojson",
     onByDefault: false, group: "Land ownership",
     swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
@@ -8088,6 +8093,7 @@ var LAYERS = [
          polygons themselves carry it. */
       var dots = L.layerGroup();
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var b = L.geoJSON(f).getBounds(), c = OWNERSHIP_STYLES[
           f.properties.ownership_class] || OWNERSHIP_STYLES.unknown;
         var m = L.circleMarker(b.getCenter(), { renderer: canvasFor(),
@@ -8209,6 +8215,7 @@ var LAYERS = [
       });
       group.addLayer(poly);
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         if (p.label_lat == null || p.label_lon == null) return;
         group.addLayer(L.marker(
@@ -8268,6 +8275,7 @@ var LAYERS = [
       });
       group.addLayer(poly);
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         if (p.label_lat == null || p.label_lon == null) return;
         group.addLayer(L.marker(
@@ -9620,6 +9628,7 @@ var LAYERS = [
          keeps bringing dots and hit circles to the front together,
          after the stretches. */
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var c = f.geometry && f.geometry.coordinates;
         if (!c) return;
         var hit = L.circleMarker([c[1], c[0]], {
@@ -9667,6 +9676,7 @@ var LAYERS = [
         placesKindLayers[t[0]] = L.layerGroup();
       });
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         /* Chapter entries ride the gazetteer for Find, but the
            Chapter places layer draws them — never both. */
@@ -10023,6 +10033,7 @@ var LAYERS = [
     build: function (gj) {
       var group = L.layerGroup();
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         /* The frame's true lat/lon quad rides the feature
            geometry: ring order BL, BR, TR, TL in [lon, lat].
@@ -11136,7 +11147,7 @@ function applyChapterPreset(code, fit) {
         " Chainage here is derived miles from the chapter's " +
         "west end, not NCTA mileage." : "") +
       (preset.code === "arw" ?
-        " Arrowhead ownership parcels (test) are ON and colored " +
+        " Arrowhead ownership parcels are ON and colored " +
         "by class; government-owned and timber washes are OFF " +
         "in this preset so the parcels read at corridor zoom." : "") +
       (preset.note ? " " + preset.note : "");
@@ -11601,11 +11612,11 @@ function legendHtml() {
     "Adjoining parcel (corridor ring)");
   add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
     "Driftless parcel (Iowa Co., WI — half-mile corridor)");
-  add("", "<strong id='legend-ownership'>Arrowhead parcel ownership (test)</strong>");
+  add("", "<strong id='legend-ownership'>Arrowhead parcel ownership — reroute polygon</strong>");
   Object.keys(OWNERSHIP_STYLES).forEach(function(k){
     add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
   });
-  add("", "Dashed outline = trail on parcel, agreement unknown. Owner names withheld.");
+  add("", "Fill = every parcel in reroute polygon. Dashed heavy outline = trail crosses parcel, agreement unknown. Owner names withheld; Unknown shown where county compilation owner blank.");
   add("", "<strong>Government-owned lands</strong>");
   add("<span class='swatch fill' style='background:#1d4ed8'></span>",
     "Federal — National Forest / National Wildlife Refuge / other");
