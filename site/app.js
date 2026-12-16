@@ -110,6 +110,7 @@ var CHAPTER_PRESETS = [
   { code: "arw", name: "Arrowhead",
     bounds: [[47.0987, -93.8570], [47.8485, -92.0933]],
     on: ["reroute-arrowhead", "campsites-arrowhead", "parcels-arrowhead-ownership"],
+    off: ["gov-owned", "logjanuary", "logplanned"],
     note: "Framed east of Highway 6 (Arrowhead proper). West of " +
       "there the same tread is the Star of the North chapter, " +
       "though the NCTA service tags it Arrowhead." },
@@ -1777,6 +1778,7 @@ var trailCasingLayer = null, trailCoreLayer = null;
 var stretchCasingLayer = null, stretchLinesLayer = null;
 var gapCasingLayer = null, gapCoreLayer = null, gapsGroupRef = null;
 var accessLayerRef = null, roadsGroupRef = null, parcelsLayerRef = null;
+var ownershipDotsRef = null; /* low-zoom centroid dots, ownership test */
 var timberLayerRefs = []; /* restyled on zoom: outline weight scales (Paul, Dec 14) */
 var printMode = false;
 var winterMode = false;
@@ -1803,6 +1805,13 @@ function applyZoomStyles() {
     roadsGroupRef.eachLayer(function (l) { l.setStyle(roadStyle); });
   }
   if (parcelsLayerRef) parcelsLayerRef.setStyle(parcelStyle);
+  if (ownershipDotsRef) {
+    var dr = z <= 9 ? 6 : (z === 10 ? 4 : 0);
+    ownershipDotsRef.eachLayer(function (l) {
+      l.setRadius(dr);
+      l.setStyle({ opacity: dr ? 1 : 0, fillOpacity: dr ? 0.95 : 0 });
+    });
+  }
   timberLayerRefs.forEach(function (l) {
     l.setStyle(l._timberStyleFn);
   });
@@ -2194,7 +2203,7 @@ var OWNERSHIP_STYLES = {
   "municipal": ["#9333ea","#6b21a8"], "utility-rail": ["#f59e0b","#92400e"],
   "private-industrial": ["#b45309","#78350f"],
   "private-conservation": ["#65a30d","#3f6212"],
-  "private-other": ["#facc15","#a16207"], "unknown": ["#d4d4d8","#71717a"],
+  "private-other": ["#fde047","#854d0e"], "unknown": ["#a1a1aa","#27272a"],
 };
 var OWNERSHIP_LABELS = {
   "federal-usfs":"Federal — US Forest Service","federal-other":"Federal — other",
@@ -2206,7 +2215,7 @@ var OWNERSHIP_LABELS = {
 };
 function ownershipStyle(f){
   var c=OWNERSHIP_STYLES[f.properties.ownership_class]||OWNERSHIP_STYLES.unknown;
-  return {color:c[1],weight:2,dashArray:"6 3",fillColor:c[0],fillOpacity:0.45};
+  return {color:c[1],weight:2.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.85};
 }
 function ownershipPopup(f){
   var p=f.properties;
@@ -8071,8 +8080,29 @@ var LAYERS = [
     onByDefault: false, group: "Land ownership",
     swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
     build: function (gj) {
-      return L.geoJSON(gj, { renderer: canvasFor(), style: ownershipStyle,
+      var polys = L.geoJSON(gj, { renderer: canvasFor(), style: ownershipStyle,
         onEachFeature: function (f, l) { bindPop(l, ownershipPopup(f)); } });
+      /* At corridor zoom most crossed parcels are a few pixels;
+         a class-colored centroid dot (bbox centre) keeps the
+         classification readable until zoom 11, where the parcel
+         polygons themselves carry it. */
+      var dots = L.layerGroup();
+      gj.features.forEach(function (f) {
+        var b = L.geoJSON(f).getBounds(), c = OWNERSHIP_STYLES[
+          f.properties.ownership_class] || OWNERSHIP_STYLES.unknown;
+        var m = L.circleMarker(b.getCenter(), { renderer: canvasFor(),
+          radius: 6, color: c[1], weight: 1.5, fillColor: c[0],
+          fillOpacity: 0.95 });
+        bindPop(m, ownershipPopup(f));
+        dots.addLayer(m);
+      });
+      ownershipDotsRef = dots;
+      var group = L.layerGroup([polys, dots]);
+      group.bringToFront = function () {
+        polys.bringToFront(); dots.eachLayer(function (l) {
+          if (l.bringToFront) l.bringToFront(); });
+      };
+      return group;
     },
   },
   {
@@ -11079,6 +11109,7 @@ function applyChapterPreset(code, fit) {
     ITM_ONLY_LAYERS.forEach(function (id) { setLayerOn(id, false); });
   }
   if (preset.code !== "stn") setLayerOn("trail-stn", false);
+  (preset.off || []).forEach(function (id) { setLayerOn(id, false); });
   (preset.on || []).forEach(function (id) { setLayerOn(id, true); });
   if (fit) {
     try { map.fitBounds(preset.bounds, { padding: [24, 24] }); }
@@ -11104,6 +11135,10 @@ function applyChapterPreset(code, fit) {
       (preset.code === "itm" ?
         " Chainage here is derived miles from the chapter's " +
         "west end, not NCTA mileage." : "") +
+      (preset.code === "arw" ?
+        " Arrowhead ownership parcels (test) are ON and colored " +
+        "by class; government-owned and timber washes are OFF " +
+        "in this preset so the parcels read at corridor zoom." : "") +
       (preset.note ? " " + preset.note : "");
   }
   /* Open the Legend directly, not via btn.click(): on a
@@ -11111,7 +11146,13 @@ function applyChapterPreset(code, fit) {
      the end of the file, so the button has no listener yet. */
   var legendCard = document.getElementById("legend-card");
   var legendBtn = document.getElementById("btn-legend");
-  if (legendCard) legendCard.hidden = false;
+  if (legendCard) {
+    legendCard.hidden = false;
+    if (preset.code === "arw") {
+      var oh = document.getElementById("legend-ownership");
+      if (oh) legendCard.scrollTop = Math.max(0, oh.offsetTop - 48);
+    } else legendCard.scrollTop = 0;
+  }
   if (legendBtn) {
     legendBtn.setAttribute("aria-pressed", "true");
     legendBtn.classList.add("active");
@@ -11449,8 +11490,8 @@ function assertDrawOrder() {
        land layers
        (foresthealth, invasives, chippewa-plan) sit with the
        other "The land" fills, after easements, before access. */
-    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-arrowhead-ownership", "parcels-stn", "gov-owned", "logfim",
-     "logpast", "logplanned", "logjanuary", "easements", "wetlands-nwi", "foresthealth",
+    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-stn", "gov-owned", "logfim",
+     "logpast", "logplanned", "logjanuary", "parcels-arrowhead-ownership", "easements", "wetlands-nwi", "foresthealth",
      "invasives", "chippewa-plan", "fireincidents", "access",
      "roads", "nctasheets",
      "dnr-waboose", "dnr-burntside-bear-island", "dnr-grand-portage-sf",
@@ -11560,7 +11601,7 @@ function legendHtml() {
     "Adjoining parcel (corridor ring)");
   add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
     "Driftless parcel (Iowa Co., WI — half-mile corridor)");
-  add("", "<strong>Arrowhead parcel ownership (test)</strong>");
+  add("", "<strong id='legend-ownership'>Arrowhead parcel ownership (test)</strong>");
   Object.keys(OWNERSHIP_STYLES).forEach(function(k){
     add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
   });
