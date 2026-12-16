@@ -109,7 +109,7 @@ var CHAPTER_PRESETS = [
       "misframe it." },
   { code: "arw", name: "Arrowhead",
     bounds: [[47.0987, -93.8570], [47.8485, -92.0933]],
-    on: ["reroute-arrowhead", "campsites-arrowhead"],
+    on: ["reroute-arrowhead", "campsites-arrowhead", "parcels-arrowhead-ownership"],
     note: "Framed east of Highway 6 (Arrowhead proper). West of " +
       "there the same tread is the Star of the North chapter, " +
       "though the NCTA service tags it Arrowhead." },
@@ -2180,6 +2180,43 @@ function parcelStyle(f) {
     fillColor: "#22d3ee",
     fillOpacity: 0.10,
   };
+}
+
+
+/* Arrowhead parcel ownership TEST (Paul, Dec 16, 2026): crossed
+   parcels only, colored by ownership class, dashed outline =
+   trail on parcel, agreement unknown (status hatch). Owner names
+   withheld from this public layer. */
+var OWNERSHIP_STYLES = {
+  "federal-usfs": ["#1d4ed8","#1e3a8a"], "federal-other": ["#3b82f6","#1e40af"],
+  "state": ["#15803d","#166534"], "county-tax-forfeited": ["#a8a29e","#57534e"],
+  "county": ["#78716c","#44403c"], "tribal": ["#be185d","#9d174d"],
+  "municipal": ["#9333ea","#6b21a8"], "utility-rail": ["#f59e0b","#92400e"],
+  "private-industrial": ["#b45309","#78350f"],
+  "private-conservation": ["#65a30d","#3f6212"],
+  "private-other": ["#facc15","#a16207"], "unknown": ["#d4d4d8","#71717a"],
+};
+var OWNERSHIP_LABELS = {
+  "federal-usfs":"Federal — US Forest Service","federal-other":"Federal — other",
+  "state":"State","county-tax-forfeited":"County — tax-forfeited",
+  "county":"County","tribal":"Tribal","municipal":"Municipal / township / school",
+  "utility-rail":"Utility / railroad","private-industrial":"Private — industrial timber",
+  "private-conservation":"Private — conservation","private-other":"Private — other",
+  "unknown":"Unknown (owner blank in county compilation)",
+};
+function ownershipStyle(f){
+  var c=OWNERSHIP_STYLES[f.properties.ownership_class]||OWNERSHIP_STYLES.unknown;
+  return {color:c[1],weight:2,dashArray:"6 3",fillColor:c[0],fillOpacity:0.45};
+}
+function ownershipPopup(f){
+  var p=f.properties;
+  return popKicker("Parcel ownership — test")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
+    ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
+    ["County",p.county],["Acres",p.acres],
+    ["Trail miles on parcel",p.trail_miles],
+    ["Status","Trail on parcel — agreement unknown"],
+    ["Source","MnGeo parcel compilation; owner name withheld"],
+  ]);
 }
 
 /* Government-owned lands (Paul, Nov 18, 2026): ownership-class
@@ -8027,6 +8064,18 @@ var LAYERS = [
     },
   },
   {
+    id: "parcels-arrowhead-ownership",
+    label: "Parcels — Arrowhead ownership (test)",
+    title: "Crossed parcels by ownership class; dashed = agreement unknown; owner names withheld",
+    file: "data/parcels-arrowhead-ownership.geojson",
+    onByDefault: false, group: "Land ownership",
+    swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
+    build: function (gj) {
+      return L.geoJSON(gj, { renderer: canvasFor(), style: ownershipStyle,
+        onEachFeature: function (f, l) { bindPop(l, ownershipPopup(f)); } });
+    },
+  },
+  {
     /* Parcels — Star of the North (Paul, Nov 18, 2026):
        parcels along the Star of the North chapter's trail
        (MN-84 to MN-6 NE of Remer), same treatment as the
@@ -11400,7 +11449,7 @@ function assertDrawOrder() {
        land layers
        (foresthealth, invasives, chippewa-plan) sit with the
        other "The land" fills, after easements, before access. */
-    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-stn", "gov-owned", "logfim",
+    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-arrowhead-ownership", "parcels-stn", "gov-owned", "logfim",
      "logpast", "logplanned", "logjanuary", "easements", "wetlands-nwi", "foresthealth",
      "invasives", "chippewa-plan", "fireincidents", "access",
      "roads", "nctasheets",
@@ -11511,6 +11560,11 @@ function legendHtml() {
     "Adjoining parcel (corridor ring)");
   add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
     "Driftless parcel (Iowa Co., WI — half-mile corridor)");
+  add("", "<strong>Arrowhead parcel ownership (test)</strong>");
+  Object.keys(OWNERSHIP_STYLES).forEach(function(k){
+    add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
+  });
+  add("", "Dashed outline = trail on parcel, agreement unknown. Owner names withheld.");
   add("", "<strong>Government-owned lands</strong>");
   add("<span class='swatch fill' style='background:#1d4ed8'></span>",
     "Federal — National Forest / National Wildlife Refuge / other");

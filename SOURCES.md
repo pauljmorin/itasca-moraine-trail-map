@@ -3411,3 +3411,10 @@ thick black edge (#111827, weight 4). Layer labels renamed:
 "To be auctioned — January 2027 tracts", "Assessed for future sale —
 watch list", "Auctioned — past timber sales". Supersedes the Dec 14
 morning all-red depth scheme.
+
+## Arrowhead parcel ownership test (Dec 16, 2026)
+Derived layer: MnGeo parcel compilation (parcels-arrowhead.geojson)
+crossed by NCTA ARW line east of Hwy 6, classified by ownership
+class; owner names withheld from public output. Script:
+scripts/build_parcel_ownership_arrowhead.py. Itasca County owner
+field blank in compilation -> Unknown class.
