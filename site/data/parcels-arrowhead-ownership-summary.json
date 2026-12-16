@@ -7,7 +7,7 @@
   {
    "ownership_class": "private-other",
    "parcels": 35376,
-   "trail_miles": 18.24,
+   "trail_miles": 17.72,
    "acres": 266935,
    "crossed_parcels": 177,
    "crossed_acres": 1972
@@ -108,14 +108,6 @@
    "ownership_class": "private-industrial",
    "acres": 171.55,
    "trail_miles": 0.925,
-   "status": "trail-on-parcel-agreement-unknown"
-  },
-  {
-   "parcel_id": "05-020-4100",
-   "county": "Itasca",
-   "ownership_class": "private-other",
-   "acres": 0.68,
-   "trail_miles": 0.584,
    "status": "trail-on-parcel-agreement-unknown"
   },
   {
@@ -301,12 +293,20 @@
    "acres": 4.14,
    "trail_miles": 0.243,
    "status": "trail-on-parcel-agreement-unknown"
+  },
+  {
+   "parcel_id": "88-031-1301",
+   "county": "Itasca",
+   "ownership_class": "private-other",
+   "acres": 14.0,
+   "trail_miles": 0.24,
+   "status": "trail-on-parcel-agreement-unknown"
   }
  ],
  "totals": {
   "parcels": 44649,
   "acres": 795445,
   "crossed_parcels": 330,
-  "trail_miles": 52.27
+  "trail_miles": 51.75
  }
 }

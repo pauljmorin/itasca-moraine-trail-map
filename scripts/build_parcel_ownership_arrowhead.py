@@ -17,6 +17,7 @@ Needs shapely.
 """
 import json, math, re, collections, os, urllib.request, urllib.parse
 from shapely.geometry import shape, mapping
+from shapely import make_valid
 from shapely.strtree import STRtree
 from shapely.ops import unary_union
 
@@ -114,6 +115,15 @@ for f in parcels["features"]:
         continue
     if g.is_empty:
         continue
+    if not g.is_valid:
+        # 21 source rings self-intersect; unrepaired, intersection()
+        # returns line pieces outside the parcel and inflates
+        # trail_miles (05-020-4100: 0.584 mi in a 0.68-acre parcel).
+        g = make_valid(g)
+        if g.geom_type == "GeometryCollection":
+            parts = [p for p in g.geoms
+                     if p.geom_type in ("Polygon", "MultiPolygon")]
+            g = unary_union(parts)
     geoms.append(g); feats.append(f)
 tree = STRtree(geoms)
 idx = tree.query(line_union, predicate="intersects")
