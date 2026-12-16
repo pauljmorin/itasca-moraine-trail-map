@@ -2211,7 +2211,7 @@ var OWNERSHIP_LABELS = {
   "county":"County","tribal":"Tribal","municipal":"Municipal / township / school",
   "utility-rail":"Utility / railroad","private-industrial":"Private — industrial timber",
   "private-conservation":"Private — conservation","private-other":"Private — other",
-  "unknown":"Unknown (owner blank in county compilation)",
+  "unknown":"Unknown (unsurveyed / no county record)",
 };
 function ownershipStyle(f){
   var c=OWNERSHIP_STYLES[f.properties.ownership_class]||OWNERSHIP_STYLES.unknown;
@@ -11616,7 +11616,7 @@ function legendHtml() {
   Object.keys(OWNERSHIP_STYLES).forEach(function(k){
     add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
   });
-  add("", "Fill = every parcel in reroute polygon. Dashed heavy outline = trail crosses parcel, agreement unknown. Owner names withheld; Unknown shown where county compilation owner blank.");
+  add("", "Fill = every parcel in reroute polygon. Dashed heavy outline = trail crosses parcel, agreement unknown. Owner names withheld; classified via county joins, residual Unknown unsurveyed/no record.");
   add("", "<strong>Government-owned lands</strong>");
   add("<span class='swatch fill' style='background:#1d4ed8'></span>",
     "Federal — National Forest / National Wildlife Refuge / other");

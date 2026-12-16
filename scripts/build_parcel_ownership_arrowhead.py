@@ -15,7 +15,7 @@ site/data/parcels-arrowhead-ownership-summary.json (board table +
 planner gap list: private crossed parcels ranked by trail miles).
 Needs shapely.
 """
-import json, math, re, collections
+import json, math, re, collections, os, urllib.request, urllib.parse
 from shapely.geometry import shape, mapping
 from shapely.strtree import STRtree
 from shapely.ops import unary_union
@@ -32,13 +32,13 @@ def classify(p):
         return "federal-usfs" if ("FOREST" in lcu or "FOREST" in o) else "federal-other"
     if "BAND OF" in o or "TRIBE" in o or "RESERVATION" in o or "OJIBWE" in o or "CHIPPEWA" in o and "BAND" in o:
         return "tribal"
-    if "TAX FORFEITED" in lcu:
+    if "TAX FORFEIT" in lcu or "TAX FORFEIT" in o:
         return "county-tax-forfeited"
-    if re.search(r"STATE OF (MN|MINNESOTA)|ST OF MN|MINNESOTA, STATE|STATE OF MINN", o) or lcu.startswith("STATE "):
+    if re.search(r"STATE OF (MN|MINNESOTA)|ST OF MN|MINNESOTA, STATE|STATE OF MINN|MINNESOTA STATE|STATE, MINNESOTA|MN STATE|DEPT OF NATURAL|DEPARTMENT OF NATURAL|MINN DEPT|MN DNR", o) or lcu.startswith("STATE "):
         return "state"
-    if "COUNTY" in o:
+    if "COUNTY" in o or "CO OF ITASCA" in o or o.startswith("ITASCA CO"):
         return "county"
-    if "CITY OF" in o or "TOWNSHIP" in o or "MUNICIPAL" in lcu or "SCHOOL DISTRICT" in o:
+    if "CITY OF" in o or "TOWNSHIP" in o or " TWP" in o or "MUNICIPAL" in lcu or "SCHOOL" in o or "ISD" in o:
         return "municipal"
     if re.search(r"RAILROAD|RAILWAY|POWER|ELECTRIC|UTILITY|PIPELINE|TELEPHONE", o):
         return "utility-rail"
@@ -65,6 +65,47 @@ print("ARW segments east of Hwy6:", len(lines),
 line_union = unary_union([g for g, _ in lines])
 
 parcels = json.load(open(BASE + "parcels-arrowhead.geojson"))
+
+# County joins (Paul Dec 16: solve Unknown). Names used ONLY to classify;
+# cached in /tmp, never written to public outputs.
+def county_join(url, ids, fields):
+    cache = "/tmp/arrowhead-county-join-" + re.sub(r"[^a-z0-9]+","-",url.lower())[-60:] + ".json"
+    if os.path.exists(cache):
+        return json.load(open(cache))
+    out = {}
+    ids = sorted(set(i for i in ids if i and i != "Unsurveyed-Land"))
+    for k in range(0, len(ids), 400):
+        chunk = ids[k:k+400]
+        where = "PRCL_NBR IN (%s)" % ",".join("'%s'" % i.replace("'","''") for i in chunk)
+        data = urllib.parse.urlencode({"where": where, "outFields": fields,
+            "returnGeometry": "false", "f": "json"}).encode()
+        req = urllib.request.Request(url, data=data,
+            headers={"User-Agent": "itasca-trail-map parcel classification (public data)"})
+        r = json.load(urllib.request.urlopen(req, timeout=120))
+        for f in r.get("features", []):
+            a = f["attributes"]; out[a["PRCL_NBR"]] = a
+        print("join", url.split("/")[2], k+len(chunk), "/", len(ids), "matched", len(out))
+    json.dump(out, open(cache, "w"))
+    return out
+
+itasca_ids = [f["properties"].get("parcel_id") for f in parcels["features"]
+              if f["properties"].get("county") == "Itasca"]
+itasca_join = county_join(
+    "https://maps-test.co.itasca.mn.us/ArcGIS/rest/services/WAB_Maps/PublicOperationLayers/MapServer/30/query",
+    itasca_ids, "PRCL_NBR,TAO_NAME,CLASS_CODE")
+sl_ids = [f["properties"].get("parcel_id") for f in parcels["features"]
+          if f["properties"].get("county") == "St. Louis"
+          and not (f["properties"].get("owner") or "").strip()]
+sl_join = county_join(
+    "https://gis.stlouiscountymn.gov/server2/rest/services/GeneralUse/Open_Data/MapServer/7/query",
+    sl_ids, "PRCL_NBR,OWNAME,Ownership")
+print("county joins: Itasca matched", len(itasca_join), "of", len(set(itasca_ids)),
+      "; St Louis unknown matched", len(sl_join), "of", len(set(sl_ids)))
+SL_OWNERSHIP = {"Federal": "federal-other", "State": "state", "County Fee": "county",
+    "Tax Forfeit": "county-tax-forfeited", "Municipal": "municipal",
+    "Tribal": "tribal", "Regional": "municipal", "Port Authority": "municipal",
+    "Private": "private-other"}
+
 geoms, feats = [], []
 for f in parcels["features"]:
     try:
@@ -81,7 +122,18 @@ print("crossed parcels:", len(idx))
 crossed=set(int(i) for i in idx)
 out, board, gaps = [], collections.defaultdict(lambda: [0,0.0,0.0,0,0.0]), []
 for i,(f,g) in enumerate(zip(feats,geoms)):
-    p=f["properties"]; cls=classify(p); acres=p.get("acres") or 0
+    p=dict(f["properties"])
+    if p.get("county")=="Itasca" and p.get("parcel_id") in itasca_join:
+        a=itasca_join[p["parcel_id"]]
+        if not (p.get("owner") or "").strip(): p["owner"]=a.get("TAO_NAME") or ""
+        if str(a.get("CLASS_CODE"))=="670": p["land_class"]="Tax Forfeited"
+    cls=classify(p)
+    if p.get("county")=="St. Louis" and cls=="unknown" and p.get("parcel_id") in sl_join:
+        a=sl_join[p["parcel_id"]]
+        cls=SL_OWNERSHIP.get(a.get("Ownership") or "", "unknown")
+        if cls=="private-other" and (a.get("OWNAME") or "").strip():
+            cls=classify({**p,"owner":a["OWNAME"]})
+    acres=p.get("acres") or 0
     coords_len=0.0
     if i in crossed:
         inter=line_union.intersection(g)
@@ -109,8 +161,8 @@ for i,(f,g) in enumerate(zip(feats,geoms)):
 gaps.sort(key=lambda r: -r["trail_miles"])
 summary = {
     "test": False, "date": "2026-12-16",
-    "source": "MnGeo parcel compilation via parcels-arrowhead.geojson; NCTA trail line ARW east of Hwy 6",
-    "note": "Owner names withheld from public layer. Status = trail on parcel, agreement unknown (no easement join yet). Miles approx.",
+    "source": "MnGeo parcel compilation + Itasca County tax-parcel service (TAO_NAME join on PRCL_NBR, classification only) + St. Louis County Open Data parcels (Ownership/OWNAME join); NCTA trail line ARW east of Hwy 6",
+    "note": "Owner names withheld from public layer; county names used only to classify (Itasca name is taxpayer of record, best-effort). Residual Unknown = unsurveyed/no-ID parcels and county-confirmed Unknown. Status = trail on parcel, agreement unknown (no easement join yet). Miles approx.",
     "board": [{"ownership_class": k, "parcels": v[0],
                "trail_miles": round(v[1], 2), "acres": round(v[2]),
                "crossed_parcels": v[3], "crossed_acres": round(v[4])}

@@ -14,7 +14,7 @@ th:first-child,td:first-child{text-align:left}.note{color:#57534e}</style></head
 <script>
 fetch("data/parcels-arrowhead-ownership-summary.json").then(r=>r.json()).then(d=>{
  document.getElementById("note").textContent=d.date+" · "+d.source+". "+d.note+
-  " Coverage: "+d.totals.parcels+" parcels in reroute polygon, "+d.totals.acres+" acres; "+d.totals.crossed_parcels+" crossed by trail, "+d.totals.trail_miles+" trail miles in parcel coverage (of ~156 ARW miles east of Hwy 6; Itasca owner blank in compilation, hence Unknown shown).";
+  " Coverage: "+d.totals.parcels+" parcels in reroute polygon, "+d.totals.acres+" acres; "+d.totals.crossed_parcels+" crossed by trail, "+d.totals.trail_miles+" trail miles in parcel coverage (of ~156 ARW miles east of Hwy 6; Unknown solved by Itasca + St. Louis county joins, residual Unknown is unsurveyed/no-ID or county-confirmed Unknown).";
  const tbl=(rows,cols)=>"<table><tr>"+cols.map(c=>"<th>"+c[0]+"</th>").join("")+"</tr>"+
   rows.map(r=>"<tr>"+cols.map(c=>"<td>"+(r[c[1]]??"—")+"</td>").join("")+"</tr>").join("")+"</table>";
  document.getElementById("board").innerHTML=tbl(d.board,
