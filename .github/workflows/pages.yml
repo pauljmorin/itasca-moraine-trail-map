@@ -1,0 +1,74 @@
+# Publish only what the map needs (roadmap Dec 19, 2026).
+#
+# Today Pages publishes the whole repository (about 1.2 GB, over the
+# 1 GB limit for a published Pages site), including 338 MB of source
+# GeoPDFs in data/geopdf that the map never loads. This workflow
+# publishes site/ plus the one file outside it that a page reads
+# (data/assets/registry.json, used by site/classify.html), and keeps
+# every URL the same: the map stays at /itasca-moraine-trail-map/site/.
+#
+# To switch over: Settings -> Pages -> Build and deployment ->
+# Source: "GitHub Actions". Until then this workflow does nothing harmful;
+# its deploy step simply fails.
+
+name: Publish map to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Stage the published files
+        run: |
+          mkdir -p _site/data/assets
+          cp -r site _site/site
+          cp data/assets/registry.json _site/data/assets/registry.json
+          # Old links to the repository root land on the map.
+          cat > _site/index.html <<'HTML'
+          <!DOCTYPE html>
+          <meta charset="utf-8">
+          <meta http-equiv="refresh" content="0; url=site/">
+          <title>Itasca Moraine Chapter Trail Map</title>
+          <a href="site/">Open the trail map</a>
+          HTML
+          # Scripts, notebooks and build intermediates under site/ are
+          # not needed by visitors.
+          find _site -name '*.py' -delete
+          find _site -name '*.npy' -delete
+          echo "Published size:"; du -sh _site
+          size=$(du -sm _site | cut -f1)
+          if [ "$size" -gt 950 ]; then
+            echo "::error::Published site is ${size} MB; GitHub Pages allows 1 GB."
+            exit 1
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -2194,8 +2194,8 @@ function parcelStyle(f) {
 
 /* Arrowhead parcel ownership (Paul, Dec 16, 2026): ALL parcels
    intersecting reroute polygon, colored by ownership class, dashed
-   heavy outline = trail crosses parcel, agreement unknown. Owner names
-   withheld from this public layer. */
+   heavy outline = trail crosses parcel, agreement unknown. Owner name
+   and mailing address published per Nov 10, 2026 ruling. */
 var OWNERSHIP_STYLES = {
   "federal-usfs": ["#1d4ed8","#1e3a8a"], "federal-other": ["#3b82f6","#1e40af"],
   "state": ["#15803d","#166534"], "county-tax-forfeited": ["#a8a29e","#57534e"],
@@ -2223,10 +2223,11 @@ function ownershipPopup(f){
   var p=f.properties;
   return popKicker("Parcel ownership — Arrowhead reroute")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
     ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
+    ["Owner",p.owner],["Owner address",p.owner_address],
     ["County",p.county],["Acres",p.acres],
     ["Trail miles on parcel",p.trail_miles],
     ["Status",p.trail_miles>0?"Trail on parcel — agreement unknown":"In reroute polygon"],
-    ["Source","MnGeo parcel compilation; owner name withheld"],
+    ["Source","MnGeo parcel compilation — public record"],
   ]);
 }
 
@@ -2636,11 +2637,21 @@ document.addEventListener("click", function (e) {
   var origLabel = t.textContent;
   t.textContent = "Saving…";
   setMsg("", false);
+  var editorKey = itmEditorKey(false);
+  if (!editorKey) {
+    t.disabled = false;
+    t.textContent = origLabel;
+    setMsg("Saving needs your chapter editor key.", true);
+    return;
+  }
   fetch(ITM_SAVE_URL + "/classify", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json",
+               "X-ITM-Editor-Key": editorKey },
     body: JSON.stringify(body),
   }).then(function (res) {
+    if (res.status === 401) itmEditorKey(true); /* wrong or revoked key:
+      forget it so the next Save asks again */
     return res.json().then(function (data) {
       return { status: res.status, data: data };
     });
@@ -2804,6 +2815,7 @@ function parcelPopup(f) {
     ["Land class", parcelLandClassLabel(p.land_class)],
     ["Acres", p.acres],
     ["Owner", p.owner],
+    ["Owner address", p.owner_address],
     ["Source", "County parcel records — public record"],
   ]) + popDataLink("parcels");
 }
@@ -3756,6 +3768,23 @@ function fmtPhotoDate(dt) {
    GITHUB_TOKEN secret on the Worker that morning — the Save button
    is live from this commit. */
 var ITM_SAVE_URL = "https://itm-save.pauljmorin.workers.dev";
+
+/* Chapter editor key (roadmap Dec 19, 2026): the save Worker refuses
+   writes without one. Asked once, then kept in this browser only.
+   itmEditorKey(true) forgets the stored key (after a 401). */
+function itmEditorKey(forget) {
+  var k = null;
+  try {
+    if (forget) { localStorage.removeItem("itmEditorKey"); return null; }
+    k = localStorage.getItem("itmEditorKey");
+  } catch (e) { /* storage blocked: ask every time */ }
+  if (!k) {
+    k = window.prompt("Chapter editor key (from the map coordinator):");
+    k = k ? k.trim() : null;
+    if (k) { try { localStorage.setItem("itmEditorKey", k); } catch (e) {} }
+  }
+  return k;
+}
 
 /* Full-size photo URL (Paul, Nov 13, 2026): the lightbox opens the
    largest image we hold. When a photo carries a Drive file ID the
@@ -8080,7 +8109,7 @@ var LAYERS = [
   {
     id: "parcels-arrowhead-ownership",
     label: "Parcels — Arrowhead ownership",
-    title: "All reroute-polygon parcels by ownership class; dashed = trail crosses, agreement unknown; owner names withheld",
+    title: "All reroute-polygon parcels by ownership class; dashed = trail crosses, agreement unknown; owner name/address published (Nov 10 ruling)",
     file: "data/parcels-arrowhead-ownership.geojson",
     onByDefault: false, group: "Land ownership",
     swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
@@ -11616,7 +11645,7 @@ function legendHtml() {
   Object.keys(OWNERSHIP_STYLES).forEach(function(k){
     add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
   });
-  add("", "Fill = every parcel in reroute polygon. Dashed heavy outline = trail crosses parcel, agreement unknown. Owner names withheld; classified via county joins, residual Unknown unsurveyed/no record.");
+  add("", "Fill = every parcel in reroute polygon. Dashed heavy outline = trail crosses parcel, agreement unknown. Owner name/address published (Nov 10 ruling); classified via county joins, residual Unknown unsurveyed/no record.");
   add("", "<strong>Government-owned lands</strong>");
   add("<span class='swatch fill' style='background:#1d4ed8'></span>",
     "Federal — National Forest / National Wildlife Refuge / other");
