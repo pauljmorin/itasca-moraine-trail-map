@@ -74,8 +74,53 @@ import time
 import urllib.parse
 
 import requests
-from shapely.geometry import shape, mapping
+from shapely.geometry import shape, mapping, Polygon, MultiPolygon
 from shapely.ops import unary_union
+from shapely.validation import make_valid
+
+def _round_coords(obj, ndigits=6):
+    if isinstance(obj, (list, tuple)):
+        if obj and all(isinstance(v, (int, float)) for v in obj):
+            return [round(float(v), ndigits) for v in obj]
+        return [_round_coords(v, ndigits) for v in obj]
+    return obj
+
+
+def _polygonal(geom):
+    if isinstance(geom, (Polygon, MultiPolygon)):
+        return geom
+    parts = [g for g in getattr(geom, "geoms", [])
+             if isinstance(g, (Polygon, MultiPolygon)) and not g.is_empty]
+    if not parts:
+        return geom
+    return unary_union(parts)
+
+
+def clean_geometry_for_write(geometry):
+    """Round to 6 decimals at write time, then repair invalid polygons.
+
+    Keeps the slimmed site-data precision on every weekly refresh and
+    returns only Polygon/MultiPolygon geometry.
+    """
+    geom = shape(geometry)
+    for _ in range(3):
+        rounded = mapping(geom)
+        rounded["coordinates"] = _round_coords(rounded["coordinates"], 6)
+        geom = _polygonal(shape(rounded))
+        if geom.is_valid:
+            break
+        geom = _polygonal(make_valid(geom))
+    result = mapping(geom)
+    result["coordinates"] = _round_coords(result["coordinates"], 6)
+    # Final guard: rounding the repaired geometry must not reintroduce
+    # invalidity in the written file.
+    final = _polygonal(shape(result))
+    if not final.is_valid:
+        final = _polygonal(make_valid(final))
+        result = mapping(final)
+        result["coordinates"] = _round_coords(result["coordinates"], 6)
+    return result
+
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(REPO, "working", "timber-statewide")
@@ -455,6 +500,9 @@ def main():
             g = shape(feat["geometry"])
             gkm = to_km_geom(g)
             feat["properties"]["acres"] = round(gkm.area * 247.105, 1)
+
+    for feat in out_feats:
+        feat["geometry"] = clean_geometry_for_write(feat["geometry"])
 
     from collections import Counter
     by_program = Counter(f["properties"]["program"] for f in out_feats)
