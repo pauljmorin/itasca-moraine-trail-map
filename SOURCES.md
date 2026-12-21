@@ -1682,6 +1682,24 @@ neither mileage reckoning above.
   to map tracts: PLSS-geocode the Bemidji appraisal and
   Hubbard packet legal descriptions and intersect with the
   trail (Phase 2 method).
+- **January 2027 tracts extended (2026-12-21, Paul — "update
+  the layers on the map too"):** DNR sealed-bid notices
+  4352/4353 (Northwest Regional, auction Jan 21, 2027; 9+17
+  tracts) and 4409/4410 (Central Region, Jan 20, 2027; 1+2
+  tracts) from the Dec 21 logging watch, appraisal PDFs read
+  same day, added to `build_january_2027_tracts.py` (ids
+  4352-B01…, 4353-X03…, 4409-B01). Layer now 69 tracts; the
+  2 Pine County tracts of 4410 are unmapped (BLM cadNSDI has
+  no aliquots for T44-45N R17-20W) and 4353-X01's GL99 part
+  is unmapped. One new tract crosses the trail: 4353-X03
+  (X020570, NESW+SESW Sec 20 T139N R39W, Becker Co., 16.7 ac)
+  — its appraisal names the North Country Trail (25-ft
+  no-slash/soil-disturbance buffer, designated crossings,
+  orange-painted reserve trees); chapter LLC, west of ITM.
+  Nearest ITM tract among the 29: 4352-B04 (Hubbard Co.)
+  3.0 mi. Full check:
+  working/logging-burns/watch-findings-2026-12-21-trail-intersect.md
+  in the main checkout.
 - **Announced January 2027 tracts mapped (2026-12-14, Paul —
   "Map the January tracts against the trail"):** layer
   `logjanuary` ("Announced January 2027 sales — mapped tracts",
