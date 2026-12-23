@@ -1682,6 +1682,24 @@ neither mileage reckoning above.
   to map tracts: PLSS-geocode the Bemidji appraisal and
   Hubbard packet legal descriptions and intersect with the
   trail (Phase 2 method).
+- **Hubbard Jan 4 auction room confirmed (2026-12-23):** the
+  formal notice of sale — Park Rapids Enterprise public
+  notice published Dec 19, 2026
+  (https://www.parkrapidsenterprise.com/public-notices;
+  also Minnesota Public Notices detail 1159004) — names
+  Room 324 (Board Room, 3rd floor), Hubbard County
+  Government Center, 301 Court Ave., Park Rapids, MN 56470,
+  9:00 a.m. Monday, January 4, 2027, intermediate auction,
+  oral bids. Room added to the Hubbard line in the
+  announced-sales panel (`site/index.html`) from this
+  notice only — not from the Oct 5, 2026 precedent and not
+  from the county Timber Auctions page's general Room 324
+  line (that page still listed Oct 5, 2026 as its latest
+  auction on Dec 23, and CivicWeb carried nothing newer
+  than the Dec 15 agenda documents 211823/210628). The
+  notice does not list the 17 tracts; it directs readers
+  to the Natural Resource Management Office, 101 Crocus
+  Hill Street, Park Rapids, for complete information.
 - **January 2027 tracts extended (2026-12-21, Paul — "update
   the layers on the map too"):** DNR sealed-bid notices
   4352/4353 (Northwest Regional, auction Jan 21, 2027; 9+17
