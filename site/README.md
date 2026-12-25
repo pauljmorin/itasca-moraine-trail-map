@@ -1,4 +1,4 @@
-# The map site (v7 — chapter working view)
+# NCTA Minnesota Map site (v7 — chapter working view)
 
 A single-page Leaflet map in plain HTML/CSS/JS. No build step, no
 API keys, nothing to install: `index.html` + `app.js` + `style.css`.

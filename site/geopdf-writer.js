@@ -1,4 +1,4 @@
-/* GeoPDF writer for the Itasca Moraine trail map (Nov 16, 2026).
+/* GeoPDF writer for the NCTA Minnesota Map (Nov 16, 2026).
  *
  * Builds a georeferenced PDF from a rendered map image using pdf-lib
  * (vendored as pdf-lib.min.js). The georeferencing is the ISO 32000
@@ -91,7 +91,7 @@
     vp.push(viewport);
     page.node.set(name("VP"), vp);
 
-    doc.setTitle(opts.title || "Itasca Moraine — Trail Map");
+    doc.setTitle(opts.title || "NCTA Minnesota Map");
     doc.setAuthor(opts.author ||
       "Itasca Moraine Chapter, North Country Trail Association");
     doc.setSubject((opts.subject || "") +

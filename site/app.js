@@ -1,4 +1,4 @@
-/* Itasca Moraine Chapter — Trail Map, v7.
+/* NCTA Minnesota Map, v7.
  *
  * Single-page Leaflet map. Plain script, no build step, no API keys.
  * Data: simplified site copies under data/ (built by
@@ -5178,7 +5178,7 @@ function sectionBrief(r) {
   }
   if (r.description) { lines.push(""); lines.push(r.description); }
   lines.push("");
-  lines.push("From the chapter trail map.");
+  lines.push("From the NCTA Minnesota Map.");
   return lines.join("\n");
 }
 

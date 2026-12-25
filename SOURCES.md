@@ -142,11 +142,11 @@ pulled.
   the Finishing-the-Trail build-out viewer draws as its
   "corridor" layer, `site/buildout/data/corridor-2004.geojson`).
   Copied verbatim to `site/data/arrowhead-reroute-polygon.geojson`
-  so the ITM viewer stays self-contained.
+  so the NCTA Minnesota Map stays self-contained.
 - **Note on the build-out viewer's popup:** it calls the corridor
   "about a 200-foot-wide planning corridor". The polygon as drawn
   is miles wide (~1,255 sq mi) — the "200-foot" phrase describes
-  the planning concept, not the polygon. The ITM viewer's popup
+  the planning concept, not the polygon. The NCTA Minnesota Map's popup
   does not repeat it.
 - **Use here:** the "Arrowhead reroute polygon" layer (The trail
   group), OFF by default and LAZY, styled as in the build-out
@@ -3304,13 +3304,13 @@ in the Basemap section, as Paul's follow-up allowed.**
 
 - **Landsat — no selector, and no live layer in either
   viewer (Nov 25, 2026).** Paul asked about Landsat dates:
-  there is no Landsat ImageServer layer in the ITM viewer
+  there is no Landsat ImageServer layer in the NCTA Minnesota Map
   or the Leech Lake viewer. The only Landsat anywhere in
   the pair is the Leech viewer's static MnGeo WMS mosaic
   ("Aerial 2002–04 (Landsat)", 30 m) — a single vintage,
   2002–2004, so a selector would have nothing to select.
   Esri's Landsat ImageServer was checked and NOT added to
-  the ITM viewer (SOURCES.md, infrared section): the same
+  the NCTA Minnesota Map (SOURCES.md, infrared section): the same
   renders at 30 m, strictly coarser than Sentinel-2's
   10 m, with nothing distinct except thermal bands, which
   are not band combinations. If a dated Landsat layer is

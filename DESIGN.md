@@ -1,4 +1,4 @@
-# Design record — Itasca Moraine Chapter trail map
+# Design record — NCTA Minnesota Map
 
 This document records the design as agreed with the chapter. It is the
 reference for anyone who takes the project over: the repository is
@@ -129,10 +129,11 @@ chapter-sourced.
    2026-11-11 by Paul: initials replace the "Test adopter N"
    placeholders used before.)
 3. Private access is labeled private/informal wherever drawn.
-4. The map is presented as an **Itasca Moraine Chapter** project of
-   the North Country Trail Association. It is never presented as the
-   national NCTA or as the National Park Service. No permission is
-   required to publish it; the branding discipline is the rule.
+4. The map is an **Itasca Moraine Chapter** project of the North
+   Country Trail Association, renamed the **NCTA Minnesota Map** on
+   2026-12-25 (Paul). It is not presented as the National Park
+   Service. No permission is required to publish it; the branding
+   discipline is the rule.
 5. Data sources are credited on the map and in `SOURCES.md`.
 6. The project consumes only the public web services NCTA already
    publishes; it requires nothing from NCTA's GIS staff.

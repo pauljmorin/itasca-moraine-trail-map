@@ -1310,7 +1310,7 @@
     if (!layerIds.length && !(opts && opts.simple)) {
       throw new Error("no layers are ticked — tick at least one layer");
     }
-    var title = "Itasca Moraine — Trail Map export";
+    var title = "NCTA Minnesota Map export";
     var subtitle = "Itasca Moraine Chapter, North Country Trail Association";
     say("Rendering…");
     var result = await renderExport(bounds, layerIds, title, subtitle, say, opts);

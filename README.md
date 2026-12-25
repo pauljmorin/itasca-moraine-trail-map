@@ -1,7 +1,7 @@
-# Itasca Moraine Chapter — North Country Trail Map
+# NCTA Minnesota Map
 
-An online map for the **Itasca Moraine Chapter of the North Country Trail
-Association**, covering the chapter's 100+ miles of the North Country
+The **NCTA Minnesota Map**, an online map for the **Itasca Moraine
+Chapter of the North Country Trail Association**, covering the chapter's 100+ miles of the North Country
 National Scenic Trail in north-central Minnesota (the Park Rapids /
 Itasca State Park / Walker corridor).
 
@@ -34,8 +34,8 @@ Itasca State Park / Walker corridor).
   parcel data appear **only** in the chapter working view — never in
   the public view, which shows land class only. Private access roads
   are drawn but always labeled as private / informal. The map is a
-  **chapter** project: it is never presented as the North Country
-  Trail Association nationally or as the National Park Service.
+  **chapter** project, renamed the **NCTA Minnesota Map** on
+  2026-12-25: it is not presented as the National Park Service.
 - **The official line rules.** Segments are stretches of the official
   trail depiction published by NCTA for NPS; when that line changes
   (reroutes), we re-pull and diff rather than hand-editing our copy.

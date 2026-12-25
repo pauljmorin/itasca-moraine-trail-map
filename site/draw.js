@@ -290,11 +290,11 @@
     var hasPolygon = false;
     var out = [];
     out.push('<?xml version="1.0" encoding="UTF-8"?>');
-    out.push('<gpx version="1.1" creator="Itasca Moraine Trail Map" ' +
+    out.push('<gpx version="1.1" creator="NCTA Minnesota Map" ' +
       'xmlns="http://www.topografix.com/GPX/1/1">');
     out.push("  <metadata><name>" + xmlEsc(filename.replace(/\.gpx$/, "")) +
-      "</name><desc>Lines and polygons drawn on the Itasca Moraine " +
-      "chapter trail map. Polygons are exported as closed tracks " +
+      "</name><desc>Lines and polygons drawn on the NCTA " +
+      "Minnesota Map. Polygons are exported as closed tracks " +
       "(first point repeated at the end), because GPX has no polygon " +
       "type.</desc></metadata>");
     fc.features.forEach(function (f) {
@@ -333,8 +333,8 @@
     out.push('<?xml version="1.0" encoding="UTF-8"?>');
     out.push('<kml xmlns="http://www.opengis.net/kml/2.2"><Document>');
     out.push("<name>" + xmlEsc(filename.replace(/\.kml$/, "")) + "</name>");
-    out.push("<desc>Lines and polygons drawn on the Itasca Moraine " +
-      "chapter trail map. User-drawn, unverified, not chapter data." +
+    out.push("<desc>Lines and polygons drawn on the NCTA " +
+      "Minnesota Map. User-drawn, unverified, not chapter data." +
       "</desc>");
     /* KML colour is aabbggrr; #d946ef -> ff ef 46 d9, fill at ~15%. */
     out.push('<Style id="drawn"><LineStyle><color>ffef46d9</color>' +
