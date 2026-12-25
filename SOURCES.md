@@ -3518,7 +3518,11 @@ replaces Parcels / Parcels — Driftless / Parcels — Arrowhead /
 Parcels — Arrowhead ownership / Parcels — Star of the North;
 Driftless parcels removed entirely. Crossed (trail line crosses/
 touches, ≤1 m) + adjoining ring (boundary ≤3 m of a crossed
-parcel) along the whole Minnesota NCT line, plus the full
+parcel, or ≤30 m of the trail line itself — parcels fronting the
+road across the right-of-way, added Dec 25 2026 after Paul spotted
+them missing at MN miles 101–104; 778 parcels added by
+`scripts/add_trail_adjoining_parcels.py`, total 54,045) along the
+whole Minnesota NCT line, plus the full
 Arrowhead reroute polygon set retained as a planning area,
 deduped. Colored by ownership class (classify() from the Dec 16
 Arrowhead build); dashed heavy outline = trail crosses, agreement

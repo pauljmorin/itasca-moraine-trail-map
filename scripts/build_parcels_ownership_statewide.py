@@ -3,9 +3,12 @@
 
 One layer replacing the five parcel layers: parcels the Minnesota
 NCT line crosses (trail_miles > 0) plus the adjoining ring one
-parcel deep (same definitions as pull_parcels_corridor.py: crossed
-= line crosses/touches or within 1 m; adjoining = boundary within
-3 m of a crossed parcel), statewide, colored by ownership class
+parcel deep (crossed = line crosses/touches or within 1 m;
+adjoining = boundary within 3 m of a crossed parcel OR within
+30 m of the trail line itself -- road right-of-way frontage,
+added Dec 25 2026 after Paul spotted parcels missing across the
+road at MN miles 101-104; see add_trail_adjoining_parcels.py),
+statewide, colored by ownership class
 (classify() from build_parcel_ownership_arrowhead.py), PLUS the
 full Arrowhead reroute polygon set retained from
 parcels-arrowhead-ownership.geojson (planning area), deduped.
@@ -237,7 +240,9 @@ def main():
         trail_miles[i] = round(length, 3)
     print(f"crossed: {len(crossed_idx)}")
 
-    # adjoining: boundary within 3 m of a crossed parcel boundary
+    # adjoining: boundary within 3 m of a crossed parcel boundary,
+    # OR within 30 m of the trail line itself (parcels fronting the
+    # road across the right-of-way from crossed parcels; Dec 25 2026)
     ring_tol = 0.003 / 111.195
     crossed_scaled = [scaled[i] for i in crossed_idx]
     ctree = STRtree(crossed_scaled)
@@ -249,6 +254,13 @@ def main():
             if g.distance(crossed_scaled[int(j)]) <= ring_tol:
                 adjoining_idx.add(i)
                 break
+    trail_tol = 0.030 / 111.195
+    for i in tree.query(line_scaled.buffer(trail_tol),
+                        predicate="intersects"):
+        i = int(i)
+        if i not in crossed_idx and \
+                scaled[i].distance(line_scaled) <= trail_tol:
+            adjoining_idx.add(i)
     print(f"adjoining: {len(adjoining_idx)}")
 
     def rnd(c):
@@ -333,7 +345,7 @@ def main():
     summary = {
         "date": time.strftime("%Y-%m-%d", time.gmtime()),
         "source": "MnGeo parcel compilation (opt-in counties) + Hubbard County Tax Parcels; Arrowhead reroute polygon set retained; NCTA Minnesota trail line",
-        "note": "Crossed = trail line crosses/touches parcel (<=1 m); adjoining = boundary within 3 m of a crossed parcel; in-reroute-polygon = Arrowhead planning polygon only. Owner name/address published per Paul Nov 10 2026 ruling. Trail miles approx.",
+        "note": "Crossed = trail line crosses/touches parcel (<=1 m); adjoining = boundary within 3 m of a crossed parcel OR within 30 m of the trail line (road right-of-way frontage, added Dec 25 2026); in-reroute-polygon = Arrowhead planning polygon only. Owner name/address published per Paul Nov 10 2026 ruling. Trail miles approx.",
         "totals": {"parcels": len(out), "by_status": dict(by_status),
                    "crossed_trail_miles": round(sum(
                        f["properties"].get("trail_miles") or 0 for f in out), 2)},
@@ -342,7 +354,9 @@ def main():
         "crossed_by_county": dict(crossed_by_county.most_common()),
     }
     with open(BASE / "parcels-ownership.geojson", "w") as fh:
-        json.dump({"type": "FeatureCollection", "features": out}, fh)
+        # compact separators keep the single file under 25 MB
+        json.dump({"type": "FeatureCollection", "features": out}, fh,
+                  separators=(",", ":"))
     with open(BASE / "parcels-ownership-summary.json", "w") as fh:
         json.dump(summary, fh, indent=1)
     print(json.dumps(summary, indent=1))

@@ -2209,7 +2209,7 @@ function ownershipStyle(f){
 function ownershipPopup(f){
   var p=f.properties;
   var status = p.status==="crossed" ? "Trail crosses parcel — agreement unknown"
-    : p.status==="adjoining" ? "Adjoining parcel (one ring from a crossed parcel)"
+    : p.status==="adjoining" ? "Adjoining parcel (one ring from a crossed parcel, or fronting the trail across a road right-of-way)"
     : "In Arrowhead reroute polygon";
   return popKicker("Parcel ownership")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
     ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
