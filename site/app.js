@@ -8412,7 +8412,7 @@ var LAYERS = [
     id: "logjanuary",
     label: "To be auctioned — January 2027 tracts",
     subgroup: "Timber sales",
-    title: "42 announced January 2027 tracts mapped from appraisal legal descriptions (Hubbard County Jan. 4; DNR Bemidji Jan. 13). Polygon = PLSS legal-description unit, not the cutting boundary. Darkest fill crosses the trail.",
+    title: "69 announced January 2027 tracts mapped from appraisal legal descriptions (Hubbard County Jan. 4; DNR Bemidji Jan. 13; DNR Central/Northwest sealed-bid Jan. 20-21, notices 4409/4410/4352/4353 — the 2 Pine County tracts of 4410 are unmapped, BLM PLSS gap). Polygon = PLSS legal-description unit, not the cutting boundary. Darkest fill crosses the trail (2 tracts).",
     file: "data/timber-january-2027.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill", color: "#dc2626", border: "#450a0a" },
@@ -8445,7 +8445,7 @@ var LAYERS = [
         "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
         "#7f1d1d;border-color:#450a0a'></span>" +
-        "Darkest red = legal unit crosses the trail (1 tract)" +
+        "Darkest red = legal unit crosses the trail (2 tracts)" +
         "</div>";
       label.parentNode.insertBefore(key, label.nextSibling);
     },

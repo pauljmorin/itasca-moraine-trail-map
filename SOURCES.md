@@ -1682,6 +1682,42 @@ neither mileage reckoning above.
   to map tracts: PLSS-geocode the Bemidji appraisal and
   Hubbard packet legal descriptions and intersect with the
   trail (Phase 2 method).
+- **Hubbard Jan 4 auction room confirmed (2026-12-23):** the
+  formal notice of sale — Park Rapids Enterprise public
+  notice published Dec 19, 2026
+  (https://www.parkrapidsenterprise.com/public-notices;
+  also Minnesota Public Notices detail 1159004) — names
+  Room 324 (Board Room, 3rd floor), Hubbard County
+  Government Center, 301 Court Ave., Park Rapids, MN 56470,
+  9:00 a.m. Monday, January 4, 2027, intermediate auction,
+  oral bids. Room added to the Hubbard line in the
+  announced-sales panel (`site/index.html`) from this
+  notice only — not from the Oct 5, 2026 precedent and not
+  from the county Timber Auctions page's general Room 324
+  line (that page still listed Oct 5, 2026 as its latest
+  auction on Dec 23, and CivicWeb carried nothing newer
+  than the Dec 15 agenda documents 211823/210628). The
+  notice does not list the 17 tracts; it directs readers
+  to the Natural Resource Management Office, 101 Crocus
+  Hill Street, Park Rapids, for complete information.
+- **January 2027 tracts extended (2026-12-21, Paul — "update
+  the layers on the map too"):** DNR sealed-bid notices
+  4352/4353 (Northwest Regional, auction Jan 21, 2027; 9+17
+  tracts) and 4409/4410 (Central Region, Jan 20, 2027; 1+2
+  tracts) from the Dec 21 logging watch, appraisal PDFs read
+  same day, added to `build_january_2027_tracts.py` (ids
+  4352-B01…, 4353-X03…, 4409-B01). Layer now 69 tracts; the
+  2 Pine County tracts of 4410 are unmapped (BLM cadNSDI has
+  no aliquots for T44-45N R17-20W) and 4353-X01's GL99 part
+  is unmapped. One new tract crosses the trail: 4353-X03
+  (X020570, NESW+SESW Sec 20 T139N R39W, Becker Co., 16.7 ac)
+  — its appraisal names the North Country Trail (25-ft
+  no-slash/soil-disturbance buffer, designated crossings,
+  orange-painted reserve trees); chapter LLC, west of ITM.
+  Nearest ITM tract among the 29: 4352-B04 (Hubbard Co.)
+  3.0 mi. Full check:
+  working/logging-burns/watch-findings-2026-12-21-trail-intersect.md
+  in the main checkout.
 - **Announced January 2027 tracts mapped (2026-12-14, Paul —
   "Map the January tracts against the trail"):** layer
   `logjanuary` ("Announced January 2027 sales — mapped tracts",
