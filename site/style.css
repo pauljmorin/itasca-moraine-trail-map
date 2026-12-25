@@ -365,6 +365,33 @@ html, body {
 }
 .winter-row input { accent-color: var(--trail); margin: 2px 0 0; }
 
+/* Timber sale announcements (weekly logging watch, Dec 14,
+   2026): dated list in the panel, corridor-closest first.
+   Announcements only — no tract geography in the sources. */
+.sales-announce {
+  margin: 14px 0 2px;
+  border-top: 1px solid #d8d2bd;
+  padding-top: 8px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.sales-announce summary {
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding-bottom: 3px;
+}
+.sales-announce h3 {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin: 10px 0 4px;
+}
+.sales-announce ul { margin: 0; padding-left: 18px; }
+.sales-announce li { margin: 0 0 6px; }
+.sales-note { color: var(--ink-soft); margin: 6px 0; }
+
 .status { font-size: 0.8rem; color: var(--ink-soft); min-height: 1em; }
 /* The load-status line is empty most of the time; hide it then
    so it does not hold open a gap above the footer. It reappears
@@ -862,7 +889,10 @@ html, body {
   position: absolute;
   left: 10px;
   bottom: 42px;
-  z-index: 1000;
+  /* Above the panel (z 1000): on phone widths the panel sheet
+     overlaps the legend card's top, and at equal z it intercepted
+     clicks on the card (Paul, Dec 15, 2026). */
+  z-index: 1050;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -885,6 +915,36 @@ html, body {
   padding-bottom: 3px;
   border-bottom: 1px solid #d8d2bd;
 }
+/* Legend close (Paul, Dec 15, 2026: "I can't remove the legend"):
+   a visible x in a sticky header, so closing never depends on
+   finding the Legend toggle below the tall card. */
+.corner-card-head {
+  position: sticky;
+  top: -10px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--paper);
+  padding-top: 10px;
+  margin-top: -10px;
+  z-index: 1;
+}
+.corner-card-head h2 { flex: 1 1 auto; }
+#legend-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #a89a5b;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#legend-close:hover { background: var(--paper-hover); }
 #corner-buttons { display: flex; }
 #corner-buttons button {
   background: var(--paper);
@@ -1646,6 +1706,10 @@ body.base-imagery.gap-chip .gap-label span {
     border-bottom: 1px solid var(--paper-line);
   }
   #map { margin-left: 0; margin-top: 38vh; height: 62dvh; }
+  /* Legend card must fit the map strip below the panel sheet;
+     at 55vh its top slid under the panel and could not be
+     closed from the card (Paul, Dec 15, 2026). */
+  .corner-card { max-height: calc(62dvh - 85px); }
   .leaflet-popup-content-wrapper { max-width: calc(100vw - 32px); }
   /* Masthead compresses, never stacks (design-notes §1.5). */
   .masthead { padding-bottom: 6px; margin-bottom: 6px; gap: 10px; }
@@ -1937,9 +2001,14 @@ body.base-imagery.gap-chip .gap-label span {
 #background-choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-auto-rows: 1fr;
-  gap: 6px;
-  margin: 4px 0 6px;
+  /* Compact row (Paul, Nov 27, 2026): rows size to their own
+     content. The old `grid-auto-rows: 1fr` made every row as
+     tall as the tallest one — fine when the section held three
+     similar menus, but it blows the 60 px compact row up to
+     the info panel's height when the panel opens. */
+  grid-auto-rows: auto;
+  gap: 4px;
+  margin: 2px 0 4px;
 }
 .bg-choice {
   display: grid;
@@ -2008,11 +2077,6 @@ body.base-white .leaflet-container { background: #ffffff; }
   border-radius: 4px;
   cursor: pointer;
 }
-.bg-aerial-meta {
-  font-size: 0.78rem;
-  color: var(--ink-soft);
-  line-height: 1.35;
-}
 /* Imagery date readout (Paul, Nov 25, 2026): the "Imagery:
    <date>" chip in the map's bottom-right corner. Same quiet
    treatment as the Leaflet attribution it sits under. */
@@ -2026,7 +2090,87 @@ body.base-white .leaflet-container { background: #ffffff; }
 /* Sentinel-2 scene-date selector (Paul, Nov 25, 2026):
    same treatment as the year menu above it. */
 .bg-s2-date-wrap {
-  margin-top: 8px;
+  margin-top: 4px;
+}
+/* Compact basemap row (Paul, Nov 27, 2026; three menus from
+   Nov 28, 2026, Paul): the three selectors side by side —
+   Basemap, Aerial Photography, Sentinel — plus the info
+   button. The row spans both grid columns; each cell is a
+   label over its select. Labels stay on one line
+   ("Aerial Photography" fits now the row holds three cells,
+   not four) so every select sits at the same height. */
+.bg-row {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+.bg-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bg-cell .bg-year-label {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  min-height: 1.2em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* The aerial cell takes a wider share so "Aerial
+   Photography" fits on one line; the basemap cell takes a
+   slightly wider share too, so the short base names
+   ("Topo", "Streets", "Trails") read in full. */
+.bg-cell-aerial { flex: 1.7 1 0; }
+.bg-cell-base { flex: 1.1 1 0; }
+.bg-info-btn {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #b9cba5;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.bg-info-btn:hover { background: var(--paper-hover); }
+.bg-info-btn[aria-expanded="true"] {
+  background: var(--trail-deep);
+  color: #fff;
+  border-color: var(--trail-deep);
+}
+/* Info panel (Paul, Nov 27, 2026): the source notes that
+   used to sit under the menus, opened by the info button. */
+.bg-info-panel {
+  grid-column: 1 / -1;
+  padding: 6px 8px;
+  background: #fff;
+  border: 1px solid #b9cba5;
+  border-radius: 6px;
+}
+.bg-info-panel h3 {
+  font-size: 0.88rem;
+  margin: 0 0 4px;
+}
+.bg-info-panel p {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+  margin: 0 0 6px;
+}
+.bg-info-panel p:last-child { margin-bottom: 0; }
+/* The Sentinel-2 date wrap sits
+   below the row, full width, as before — shown only while
+   its base is active. */
+#background-choices > .bg-s2-date-wrap {
+  grid-column: 1 / -1;
 }
 
 /* --- Maintenance markers (R1): red/amber diamonds, the same
@@ -2759,3 +2903,21 @@ body.present .pop-zoom-hint { font-size: 0.9rem; }
   margin: 10px 0 0; }
 /* Drawn-feature popup buttons reuse .pop-actions spacing. */
 .leaflet-popup-content .pop-actions .draw-pop-btn { margin-right: 6px; }
+/* Chapter board presets (Paul, Dec 15, 2026): one-click chapter
+   framing + board layers for board members of all Minnesota
+   chapters. Buttons wrap; the active chapter is filled. */
+.chapter-preset-intro { font-size: 0.85rem; color: var(--ink-soft);
+  margin: 4px 0 8px; }
+.chapter-presets { display: flex; flex-wrap: wrap; gap: 6px;
+  margin: 0 0 8px; }
+.chapter-presets button { font: inherit; font-size: 0.82rem;
+  padding: 6px 10px; border: 1px solid var(--paper-line);
+  border-radius: 999px; background: #fff; color: var(--ink);
+  cursor: pointer; }
+.chapter-presets button:hover { background: var(--paper-hover); }
+.chapter-presets button[aria-pressed="true"] {
+  background: var(--trail-deep); border-color: var(--trail-deep);
+  color: #fff; font-weight: 650; }
+.chapter-preset-note { font-size: 0.82rem; line-height: 1.45;
+  background: var(--header-tint); border: 1px solid #b9cba5;
+  border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; }

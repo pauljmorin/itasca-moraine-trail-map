@@ -41,6 +41,26 @@ server-side (as a secret) and commits the change to the repo.
   login, one more endpoint each when the chapter is ready for them:
   trail reports, adopter updates, new-pin submissions.
 
+## Editor keys (added Dec 19, 2026)
+
+`/classify` now refuses a write unless the request carries an
+`X-ITM-Editor-Key` header that matches one of the keys in the
+`EDITOR_KEYS` secret (401 `editor_key_required` otherwise), and every
+endpoint refuses an Origin that is not on `ALLOWED_ORIGINS` (403).
+The origin check is only a first filter; the key is the lock.
+
+`EDITOR_KEYS` is JSON mapping each editor's initials to their own
+long random key, for example `{"PM": "<32+ random characters>"}`.
+Make a key with `openssl rand -base64 24`. Give each editor their key
+privately; the map asks for it once and keeps it in that browser.
+To revoke one editor, delete their entry and save the secret. The
+editor's initials go into the commit message
+(`Classify ITM-SG-007 as SG, fair (via map, PM)`).
+
+Anything that calls the Worker without a browser Origin (a test
+`curl`, a scheduled job) now needs to send
+`Origin: https://pauljmorin.github.io` and, for `/classify`, a key.
+
 ## Secrets (set once, by Paul, in the Cloudflare dashboard)
 
 Workers & Pages → `itm-save` → Settings → Variables → Add secret,

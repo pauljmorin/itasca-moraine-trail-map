@@ -93,7 +93,11 @@ corridor parcels carry a published owner), and the chapter ruled
 on 2026-11-10 that they go ON the map, with the owner's mailing
 address from the same record. This reverses the original
 working-view-only rule below. Parcel data is a snapshot; refresh
-roughly annually.
+roughly annually. The Arrowhead reroute parcel layers (whole-polygon
+and ownership-class) follow this same Nov 10 rule: owner name and
+mailing address are published where the county record carries them
+(20,080 / 44,649 with owner, 15,469 with address in the Dec 2026
+snapshot); ownership class is shown alongside, never instead.
 
 ### Access
 

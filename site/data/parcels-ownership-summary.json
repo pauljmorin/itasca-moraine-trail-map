@@ -1,0 +1,55 @@
+{
+ "date": "2026-12-25",
+ "source": "MnGeo parcel compilation (opt-in counties) + Hubbard County Tax Parcels; Arrowhead reroute polygon set retained; NCTA Minnesota trail line",
+ "note": "Crossed = trail line crosses/touches parcel (<=1 m); adjoining = boundary within 3 m of a crossed parcel; in-reroute-polygon = Arrowhead planning polygon only. Owner name/address published per Paul Nov 10 2026 ruling. Trail miles approx.",
+ "totals": {
+  "parcels": 53267,
+  "by_status": {
+   "crossed": 2239,
+   "adjoining": 11178,
+   "in-reroute-polygon": 39850
+  },
+  "crossed_trail_miles": 515.43
+ },
+ "by_class": {
+  "private-other": 40414,
+  "county-tax-forfeited": 4017,
+  "state": 2281,
+  "unknown": 1881,
+  "federal-usfs": 1693,
+  "municipal": 1314,
+  "federal-other": 767,
+  "private-industrial": 342,
+  "county": 321,
+  "utility-rail": 173,
+  "private-conservation": 50,
+  "tribal": 14
+ },
+ "by_county": {
+  "Itasca": 22268,
+  "St. Louis": 19715,
+  "Otter Tail": 6380,
+  "Lake": 1756,
+  "Cass": 1008,
+  "Cook": 593,
+  "Becker": 592,
+  "Wilkin": 415,
+  "Hubbard": 362,
+  "Aitkin": 80,
+  "Clearwater": 70,
+  "Carlton": 28
+ },
+ "crossed_by_county": {
+  "St. Louis": 611,
+  "Itasca": 395,
+  "Otter Tail": 363,
+  "Lake": 238,
+  "Becker": 174,
+  "Cook": 130,
+  "Hubbard": 116,
+  "Cass": 96,
+  "Wilkin": 88,
+  "Clearwater": 17,
+  "Carlton": 11
+ }
+}

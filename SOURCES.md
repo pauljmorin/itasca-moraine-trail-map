@@ -253,7 +253,7 @@ pulled.
   on light paper. Cyan is rare in natural imagery, so it reads on
   light paper, dark LiDAR hillshade, summer satellite and CIR red
   alike (complementary to red); it is clear of the gov-owned
-  blues/greens/ambers/pink, timber lime, the reroute blue wash
+  blues/greens/ambers/pink, timber reds, the reroute blue wash
   and the reservation violet. Crossed vs adjoining is now
   dash-only: solid = the trail crosses the parcel, dashed
   "3 3" = adjoining ring — same color, same fill. Panel swatches
@@ -298,6 +298,14 @@ pulled.
   `data/parcels/parcels-corridor.geojson` with `source_county` and
   `source_dataset` fields distinguishing it. Pulled 2026-11-10 by
   the same script. Working view only, same privacy rule.
+- **Coverage check (2026-11-28):** the merged file covers the
+  whole chapter trail — 1,038 parcels across Becker (288), Cass
+  (305), Clearwater (80) and Hubbard (365) against 119.09 miles
+  of trail, with 0.00 miles lacking a parcel within 100 m (the
+  only residuals are two sub-200-ft slivers in Hubbard, digitising
+  offsets). No parcel-coverage-gaps layer: nothing to draw. The
+  check is `scripts/check_parcel_coverage.py`; the full
+  measurement is `docs/parcel-gaps-404-fix-2026-11-28.md`.
 
 ### Arrowhead reroute corridor parcels (added 2026-11-18, Paul)
 
@@ -1389,6 +1397,33 @@ neither mileage reckoning above.
 
 ## Timber sales — statewide along the trail (added 2026-11-16)
 
+- **Arrowhead reroute extension (Paul, Dec 14, 2026 — "the
+  timber sales layers should also be included for the arrowhead
+  reroute"):** `build_corridor()` in
+  `scripts/pull_timber_sales_statewide.py` now clips to the UNION
+  of the 2-mile trail buffer and
+  `site/data/arrowhead-reroute-polygon.geojson`, so timber inside
+  the reroute corridor is included even >2 mi from the current
+  trail. Re-pulled Dec 14, 2026, then
+  `scripts/add_timber_timing.py` + `scripts/add_timber_reroute_flag.py`
+  re-run (that order). **Before → after: 1,551 → 2,835 features**
+  (+1,284; 91,454.3 → 196,019.0 ac). Of the after set, 1,554
+  intersect the 2-mile buffer (the +3 over Nov 16 is source
+  refresh drift) and **1,281 enter purely via the reroute
+  polygon** (planned 1,215 / past 66; DNR 10-yr 1,091, annual
+  121, USFS EDW 50, county-sale 19; St. Louis 686, Itasca 541,
+  Cass 52, Aitkin 2 — Aitkin is new, region central). Timing:
+  planned 1,190 → 2,407, past 361 → 428. Upcoming identified
+  sales: 24 → 29 (25 county + 4 EDW). Inside the reroute
+  polygon: 219 → 1,500 flagged (planned 1,399 / past 101).
+  Regions after: west 684, central 1,142, arrowhead 1,009.
+  Programs after: county-sale 362, usfs-edw-sale 95,
+  dnr-stand-exam-10yr 2,168, dnr-stand-exam-annual 210. No
+  duplicate source records: 14 feature pairs share a geometry
+  but carry distinct permits/stand keys (re-sales / split
+  stands; 13 such pairs pre-date the extension). File ~11 MB.
+  The Nov 16/18/19 counts below are the pre-extension record.
+
 - **What:** timber sales AND planned stand exams along the
   whole Minnesota NCT — the chapter logging layers (Cass /
   Hubbard / Becker / Clearwater + Chippewa EDW, corridor clip
@@ -1457,13 +1492,14 @@ neither mileage reckoning above.
   sales / appraisals (23) and one USFS EDW project area. The
   layer id stays `logplanned`; the `timing` property stays
   past | planned.
-- **Red for identified sales (Paul, Nov 18, 2026):** the 24
-  upcoming-sale features (23 county-sale + 1 USFS EDW, all
-  timing planned) fill solid red (#e11d48, edge #9f1239) in the
-  viewer, against the lime examined-for-future-sale fill and the
-  dashed lime past outline — so what has actually been identified
-  for sale reads at a glance. The rule keys off program +
-  timing in `timberStyle`; no data property was added.
+- **Red for identified sales (Paul, Nov 18, 2026; deepened
+  Dec 14, 2026):** the 24 upcoming-sale features (23 county-sale
+  + 1 USFS EDW, all timing planned) fill deeper red (#b91c1c at
+  0.85 opacity, edge #450a0a, weight 3) in the viewer, against
+  the bright red examined-for-future-sale fill and the dashed
+  faint red past outline — so what has actually been identified
+  for sale reads first. The rule keys off program + timing in
+  `timberStyle`; no data property was added.
 - **Arrowhead reroute corridor (Paul, Nov 19, 2026 — for the
   Arrowhead demo that evening):** timber BOTH past and
   examined-for-future, solid red fill, everything inside the
@@ -1488,16 +1524,16 @@ neither mileage reckoning above.
   anywhere in the file, because no DNR sold-sale polygon service
   exists (see Gaps below), and Itasca past is 0 for the same
   reason. **Style:** `timberStyle` in `site/app.js` returns
-  solid red (#e11d48, fillOpacity 1, edge #9f1239) for any
-  feature carrying `in_reroute_polygon`, in BOTH toggles — the
-  corridor rule beats the timing rules, so a past sale in the
-  polygon is solid red too, while an upcoming sale outside the
-  polygon stays at 0.55. The flag is set by
+  darkest solid red (#7f1d1d, fillOpacity 1, edge #450a0a,
+  weight 3) for any feature carrying `in_reroute_polygon`, in
+  BOTH toggles — the corridor rule beats the timing rules, so a
+  past sale in the polygon is darkest red too, while an
+  upcoming sale outside the polygon stays deeper red at 0.85. The flag is set by
   `scripts/add_timber_reroute_flag.py` (idempotent; clears the
   flag where a feature no longer intersects) — re-run it after
   any re-pull of the statewide timber file, which would wipe the
   flag. Popups name the corridor in a "Corridor" row; the panel
-  key under the Planned toggle carries a solid-red row for it.
+  key under the Planned toggle carries a darkest-red row for it.
   Both toggles stay OFF by default.
 - **URLs:**
   - USFS EDW Activity Project Areas — Timber Sale, layer 2:
@@ -1519,7 +1555,7 @@ neither mileage reckoning above.
 - **Owner / publisher:** USDA Forest Service; Minnesota DNR,
   Division of Forestry; Cass / Hubbard / Becker / Clearwater
   County forestry. All public data.
-- **Vintage:** pulled 2026-11-16. Cass sales 2007–2026
+- **Vintage:** pulled 2026-11-16; re-pulled 2026-12-14 with the reroute-corridor union (above). Cass sales 2007–2026
   (211 of 271 pre-2020); EDW fy_award 2001–2025; STH se_year
   2021–2030; ASEL plan_year 2027 for 85 of 89. Becker
   county-wide count drifted 139 → 137 between calls
@@ -1579,25 +1615,29 @@ neither mileage reckoning above.
   in the popup ("Examined for future sale", "Identified for
   sale", "Past — sold / completed") — the raw `timing` value
   never appears.
-- **Reading the map (Paul, Nov 16, 2026 — past / future only):
-  ** one lime (#65a30d, edge #3f6212) for every seller — Paul
+- **Reading the map (Paul, Nov 16, 2026 — past / future only;
+  recolored Dec 14, 2026 — "more red so they stand out over
+  Matt's maps"):** one red family for every seller — Paul
   corrected the first version, which colored sellers apart:
-  the map shows timing only. The lime replaced an amber
-  (#d97706) the same day Paul reported the planned fills and
-  the trail were nearly the same color: the trail's adopted
-  stretches are amber #e08214, and the near-Border-Route trail
-  is #d97706. FILL is the timing — a solid fill
-  is planned (near-term year >= 2024 fills stronger); past is
-  the same lime as a dashed outline with only a faint fill
-  (fillOpacity 0.10, dash "5 4"), so timing reads without
-  relying on color — except inside the Arrowhead reroute
-  corridor, where past AND planned both fill solid red (see the
-  corridor bullet above). The key lives in two places: a panel key
-  under the Planned toggle (two rows, the two fills) and a
-  "Timber sales" section in the map legend; the two toggles'
-  swatches are the same solid lime (the past swatch faded to
-  0.45 opacity). The seller is named in each popup's first line
-  ("Cass County — Planned"), not by color. The old per-county
+  the map shows status only, by depth of red. Examined for
+  future sale is bright red (#ef4444, edge #991b1b, weight
+  2.25; near-term year >= 2024 fills 0.55, older 0.42);
+  identified for sale is deeper red (#b91c1c, 0.85, edge
+  #450a0a, weight 3); inside the Arrowhead reroute corridor
+  is darkest solid red (#7f1d1d, opacity 1); past is the
+  bright red as a dashed outline with only a faint fill
+  (fillOpacity 0.10, dash "5 4"), so past still reads as past.
+  History: Nov 16, 2026 the fills were lime #65a30d (replacing
+  an amber #d97706 that matched the trail's adopted amber
+  #e08214), with only the 24 identified sales red #e11d48
+  from Nov 18; Dec 14 Paul asked for the whole watch list red
+  over the base maps, so status moved from hue to red depth +
+  opacity + edge weight. The key lives in two places: a panel
+  key under the Planned toggle (four rows) and a "Timber
+  sales" section in the map legend (four rows); the two
+  toggles' swatches are the same bright red (the past swatch
+  faded to 0.45 opacity). The seller is named in each popup's
+  first line ("Cass County — Planned"), not by color. The old per-county
   sale layers (logcass, logedw, loghubbard, logbecker,
   logclearwater) were removed from the panel the same day — the
   statewide file already contains their polygons within the
@@ -1615,6 +1655,96 @@ neither mileage reckoning above.
   `scripts/pull_timber_sales_statewide.py`, then
   `scripts/add_timber_timing.py`. Full pull log:
   `working/timber-statewide/pull-log-2026-11-16.md`.
+- **Announced sales panel (added 2026-12-14, Paul — "update
+  the ITM viewer to reflect these sales; I want to show it to
+  the boards"):** the weekly logging/burns watch
+  (`working/logging-burns/watch.py`, findings
+  `watch-findings-2026-12-14.md`) found one county auction and
+  eight new DNR notices for January 2027. They are shown in
+  the panel as a dated announcements list ("Timber sales
+  announced — January 2027", below the layer toggles), NOT as
+  map geography: the DNR notices carry tract appraisal PDFs
+  and the Hubbard packet carries legal descriptions, but
+  neither publishes tract polygons, and inventing locations
+  would mislead the boards. Corridor-closest first (Hubbard
+  County Jan 4, 2027 — 17 tracts, 15,145 cords, appraised
+  $252,213.75, CivicWeb documents 210628/211823; DNR Bemidji
+  Area Regular notice 4356 and Intermediate 4357, Jan 13 —
+  12 and 13 tracts), then statewide context from the same DNR
+  calendar (Cloquet 4394/4395 Jan 11; Northeast Region sealed
+  bid 4375/4376 Jan 13; Sandstone 4416/4417 Jan 14), labeled
+  as such. Tract counts read from the notice pages Dec 14,
+  2026. Same check: Cass no 2027 date yet; Clearwater
+  unchanged; no new corridor Cass/FIM/EDW sales; Becker
+  County directory unchecked four weeks running (invalid
+  security certificate; baseline folders 05-01-2026 /
+  10-02-2026) — the caveat is shown in the panel. Next step
+  to map tracts: PLSS-geocode the Bemidji appraisal and
+  Hubbard packet legal descriptions and intersect with the
+  trail (Phase 2 method).
+- **Hubbard Jan 4 auction room confirmed (2026-12-23):** the
+  formal notice of sale — Park Rapids Enterprise public
+  notice published Dec 19, 2026
+  (https://www.parkrapidsenterprise.com/public-notices;
+  also Minnesota Public Notices detail 1159004) — names
+  Room 324 (Board Room, 3rd floor), Hubbard County
+  Government Center, 301 Court Ave., Park Rapids, MN 56470,
+  9:00 a.m. Monday, January 4, 2027, intermediate auction,
+  oral bids. Room added to the Hubbard line in the
+  announced-sales panel (`site/index.html`) from this
+  notice only — not from the Oct 5, 2026 precedent and not
+  from the county Timber Auctions page's general Room 324
+  line (that page still listed Oct 5, 2026 as its latest
+  auction on Dec 23, and CivicWeb carried nothing newer
+  than the Dec 15 agenda documents 211823/210628). The
+  notice does not list the 17 tracts; it directs readers
+  to the Natural Resource Management Office, 101 Crocus
+  Hill Street, Park Rapids, for complete information.
+- **January 2027 tracts extended (2026-12-21, Paul — "update
+  the layers on the map too"):** DNR sealed-bid notices
+  4352/4353 (Northwest Regional, auction Jan 21, 2027; 9+17
+  tracts) and 4409/4410 (Central Region, Jan 20, 2027; 1+2
+  tracts) from the Dec 21 logging watch, appraisal PDFs read
+  same day, added to `build_january_2027_tracts.py` (ids
+  4352-B01…, 4353-X03…, 4409-B01). Layer now 69 tracts; the
+  2 Pine County tracts of 4410 are unmapped (BLM cadNSDI has
+  no aliquots for T44-45N R17-20W) and 4353-X01's GL99 part
+  is unmapped. One new tract crosses the trail: 4353-X03
+  (X020570, NESW+SESW Sec 20 T139N R39W, Becker Co., 16.7 ac)
+  — its appraisal names the North Country Trail (25-ft
+  no-slash/soil-disturbance buffer, designated crossings,
+  orange-painted reserve trees); chapter LLC, west of ITM.
+  Nearest ITM tract among the 29: 4352-B04 (Hubbard Co.)
+  3.0 mi. Full check:
+  working/logging-burns/watch-findings-2026-12-21-trail-intersect.md
+  in the main checkout.
+- **Announced January 2027 tracts mapped (2026-12-14, Paul —
+  "Map the January tracts against the trail"):** layer
+  `logjanuary` ("Announced January 2027 sales — mapped tracts",
+  The land → Timber sales, off by default), data
+  `site/data/timber-january-2027.geojson`, built by
+  `scripts/build_january_2027_tracts.py`. All 42 corridor
+  tracts mapped: Hubbard County Jan 4 (17, legal descriptions
+  read from the scanned CivicWeb packet appraisals) + DNR
+  Bemidji Jan 13 Regular 4356 (12) and Intermediate 4357
+  (13, appraisal PDFs). Method: each tract polygon is the
+  union of the PLSS aliquot parts / government lots named in
+  the appraisal, geometry from BLM cadNSDI PLSS Intersected
+  layer (gis.blm.gov) — the legal-description unit, NOT the
+  cutting boundary; appraisal sale acres (the cut) are in
+  the popup and are usually far smaller, and whole-section
+  Hubbard parcels (H02, H12) draw as sections. Platted Lake
+  Paine Estates lots in H09 are not mapped. Trail intersect
+  against `trail-minnesota.geojson` (planar approx):
+  1 tract's legal unit crosses the trail — Hubbard H09
+  (TS270006, Lake George, Sec 20-21 T143N R34W, ITM) — and
+  1 is within 0.25 mi (H07, Hendrickson, 0.22 mi); next
+  nearest DNR X01 at 1.8 mi; all other Bemidji tracts
+  3.8+ mi, most far north/west of the corridor. DNR tract
+  centroids spot-checked against appraisal GPS coordinates
+  (B01, X03 agree). Statewide January notices (Cloquet
+  4394/4395, Northeast 4375/4376, Sandstone 4416/4417,
+  67 tracts) remain listed in the panel, not mapped.
 
 
 ## Wetlands (NWI) — classified for trail routing (added 2026-11-18, Paul)
@@ -1787,7 +1917,11 @@ neither mileage reckoning above.
   geometry and 1 unparsed Cowardin code were skipped at clip time.
   (6) Do NOT use the county `wetlands.zip` (46.4 MB, 2017 vintage)
   — flagged STALE in the Nov 11 useful-layers doc.
-- **Use here:** `site/data/wetlands-nwi-minnesota.geojson`, layer
+- **Use here:** `site/data/wetlands-nwi-minnesota-1/-2/-3.geojson`
+  (chunks of `wetlands-nwi-minnesota.geojson`, split Nov 28, 2026 —
+  the single 50 MB file exceeds Cloudflare's 25 MB direct-upload
+  limit, so the preview fell back to index.html for it; see
+  `docs/wetlands-snow-split-2026-11-28.md`), layer
   "wetlands-nwi" ("Wetlands (NWI) — trail routing", subgroup
   "Wetlands + soils", group "The land", OFF by default, LAZY).
   Style `wetlandStyle`: MAYBE amber fill (#f59e0b, 0.35) with a
@@ -2974,6 +3108,20 @@ viewer (verified by search — the name appears nowhere in the
 panel code), so the new cluster sits with the other aerials
 in the Basemap section, as Paul's follow-up allowed.**
 
+  **Nov 27, 2026 — compact basemap row (Paul, voice):** the
+  three pull-downs became ONE compact row — Basemap, Aerial
+  Photography, Landsat, Sentinel, side by side, no other text
+  — plus a small info button opening a panel on where each
+  source comes from, what to expect, and data quality (text
+  from this file and the aerial-year / Landsat verification
+  docs). The shared Landsat & Sentinel-2 menu split into two
+  selects; the Landsat select is disabled until the Landsat
+  layer is built. Behaviour unchanged: one basemap at a time,
+  the aerial leaf-colour menu, the corner imagery-date chip,
+  the Sentinel-2 scene-date picker. Branch
+  `compact-basemap-controls`; Paul reviews before it goes
+  live.
+
 - **Infrared (CIR) aerials — MnGeo Geospatial Image Service**
   — same WMS endpoint and pattern as the RGB year aerials
   (`L.tileLayer.wms`, `https://imageserver.gisdata.mn.gov/cgi-bin/wmswm?`),
@@ -3332,3 +3480,53 @@ the chapter, so the base was cut.
   same method and fences apply: user-drawn, unverified, not
   chapter data; initials only (8 characters max); no contact
   details; no per-layer export buttons in this phase.
+## NISAR radar layer — GCOV (added 2026-12-01)
+
+NASA-ISRO NISAR L-band, validated Level 2 product via ASF DAAC. The GCOV RGB layer is corridor-only (Walker stretch + Star of the North + Arrowhead reroute, plus the Border Route Trail date set), OFF by default, in its own pane at z-index 250 directly above the basemap, with a "Blend with basemap (multiply)" checkbox checked by default. Full build record in `docs/nisar-corridor-2026-11-29.md` (GCOV) and `docs/nisar-brt-2026-12-01.md` (Border Route Trail date set). User-facing entry in `site/data-sources.html` under "The land".
+
+| Tiles | What |
+|---|---|
+| `site/tiles/nisar-gcov-rgb/20261122-20261127/` (751 tiles, z8–z13) | NISAR L-band GCOV RGB (HH, HV, HH/HV), corridor, scenes 22–27 Nov 2026 (frames differ); builder `scripts/build_nisar_corridor.py`; manifest `site/data/nisar-gcov-manifest.json`. |
+| `site/tiles/nisar-gcov-rgb/20261120/` (53 tiles, z8–z13) | GCOV RGB, Border Route Trail only — single frame 041_D_064, 20 Nov 2026, 250 m buffer of the filed 74 km line, 100% coverage; second date set on the GCOV layer (selector under the toggle); manifest key `brt_extension` in `site/data/nisar-gcov-manifest.json`. |
+
+
+### Timber status symbology — three-way distinction (Dec 14, 2026, Paul)
+Auctioned vs to-be-auctioned vs assessed must read as clearly different:
+solid red (#dc2626, 0.85) = TO BE AUCTIONED (January 2027 tracts,
+crossing tract darkest #7f1d1d; plus 24 identified upcoming sales);
+solid amber (#f59e0b, edge #92400e) = ASSESSED/examined for future
+sale, not yet a sale; dashed gray outline, faint gray fill
+(#6b7280/#374151) = AUCTIONED (past/sold). Arrowhead reroute corridor
+no longer overrides fill (that hid status) — corridor features get a
+thick black edge (#111827, weight 4). Layer labels renamed:
+"To be auctioned — January 2027 tracts", "Assessed for future sale —
+watch list", "Auctioned — past timber sales". Supersedes the Dec 14
+morning all-red depth scheme.
+
+## Arrowhead parcel ownership test (Dec 16, 2026)
+Derived layer: MnGeo parcel compilation (parcels-arrowhead.geojson)
+crossed by NCTA ARW line east of Hwy 6, classified by ownership
+class; owner names withheld from public output. Script:
+scripts/build_parcel_ownership_arrowhead.py. Itasca County owner
+field blank in compilation -> Unknown class.
+
+
+## Statewide parcel ownership layer (Dec 25, 2026, Paul)
+
+One layer `parcels-ownership` (`site/data/parcels-ownership.geojson`)
+replaces Parcels / Parcels — Driftless / Parcels — Arrowhead /
+Parcels — Arrowhead ownership / Parcels — Star of the North;
+Driftless parcels removed entirely. Crossed (trail line crosses/
+touches, ≤1 m) + adjoining ring (boundary ≤3 m of a crossed
+parcel) along the whole Minnesota NCT line, plus the full
+Arrowhead reroute polygon set retained as a planning area,
+deduped. Colored by ownership class (classify() from the Dec 16
+Arrowhead build); dashed heavy outline = trail crosses, agreement
+unknown. Sources: MnGeo parcel compilation (opt-in counties) +
+Hubbard County Tax Parcels (Hubbard not in compilation). Owner
+name/address published per Paul's Nov 10, 2026 ruling, reconfirmed
+Dec 25. Build: `scripts/build_parcels_ownership_statewide.py`;
+counts by status/class/county in
+`site/data/parcels-ownership-summary.json`. Old `#layers=` ids
+parcels / parcels-arrowhead / parcels-arrowhead-ownership /
+parcels-stn alias to parcels-ownership in app.js.

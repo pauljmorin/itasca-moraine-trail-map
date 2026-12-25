@@ -73,6 +73,80 @@ var CHAPTER_NAMES = {
   BRT: "Border Route Trail",
 };
 
+
+/* Chapter board presets (Paul, Dec 15, 2026): one click (or a
+   #chapter=<code> link) frames a Minnesota chapter and turns on
+   the board layers, with their toggles revealed in the panel —
+   the Dec 14 failure mode was a link whose layers were on but
+   whose toggles were hidden in collapsed groups. Bounds are
+   measured from the chapter-tagged features in
+   data/trail-minnesota.geojson (NCTA official line), except
+   Star of the North (data/trail-stn.geojson, MN-84 to Hwy 6 —
+   the service tags most of that trail ARW) and Arrowhead
+   (framed east of Hwy 6 for the same reason). Border Route
+   bounds are its NCT-tagged extent; Superior Hiking bounds are
+   the DNR state-park file's extent, which is partial (see note).
+   Parcels stay OFF in every preset (owner-name policy layer,
+   opt-in); past timber sales stay OFF (board view, Dec 14);
+   red = to be auctioned, amber = assessed for future sale,
+   dashed gray = already auctioned. NCTA mile markers are the
+   authoritative mileage; chainage is derived and ITM-only. */
+var CHAPTER_PRESETS = [
+  { code: "mwp", name: "Minnesota Waters and Prairie",
+    bounds: [[46.2534, -96.7163], [46.7184, -95.7103]] },
+  { code: "llc", name: "Laurentian Lakes",
+    bounds: [[46.7184, -95.7191], [47.1743, -94.8770]] },
+  { code: "itm", name: "Itasca Moraine",
+    bounds: [[46.9913, -95.2191], [47.1815, -94.2502]],
+    on: ["stretches", "gaps", "boundaries", "loops", "chainage",
+         "chapterplaces"] },
+  { code: "stn", name: "Star of the North",
+    bounds: [[47.0388, -94.2100], [47.1359, -93.8465]],
+    on: ["trail-stn", "campsites-stn"],
+    note: "Framed MN-84 to Highway 6 from the Star of the North " +
+      "selection line; the NCTA service tags most of this trail " +
+      "as Arrowhead, so the chapter attribute alone would " +
+      "misframe it." },
+  { code: "arw", name: "Arrowhead",
+    bounds: [[47.0987, -93.8570], [47.8485, -92.0933]],
+    on: ["reroute-arrowhead", "campsites-arrowhead", "parcels-ownership"],
+    off: ["gov-owned", "logjanuary", "logplanned"],
+    note: "Framed east of Highway 6 (Arrowhead proper). West of " +
+      "there the same tread is the Star of the North chapter, " +
+      "though the NCTA service tags it Arrowhead." },
+  { code: "ely", name: "Ely Northwoods",
+    bounds: [[47.8304, -92.0941], [47.9318, -91.7555]] },
+  { code: "kek", name: "Kekekabic Trail",
+    bounds: [[47.9295, -91.7555], [48.0917, -90.8247]],
+    on: ["bwca-portages"] },
+  { code: "brt", name: "Border Route Trail",
+    bounds: [[47.9865, -90.8254], [48.1022, -89.9335]],
+    on: ["brt"] },
+  { code: "sht", name: "Superior Hiking Trail",
+    bounds: [[46.6660, -92.3077], [47.9991, -89.8974]],
+    on: ["sht"],
+    note: "Partner trail, partial line: the file is the DNR " +
+      "state-park portions only (about 146 of 310 published " +
+      "miles), so gaps in the line are gaps in the source, " +
+      "not in the trail." },
+];
+var BOARD_LAYERS_ON = ["trail-minnesota", "trail", "termini",
+  "milemarkers", "alerts", "alerts-mn-lines", "logjanuary",
+  "logplanned", "gov-owned", "places"];
+var BOARD_LAYERS_OFF = ["logpast", "parcels-ownership", "assets", "treeheight"];
+/* Itasca Moraine inventory layers: on only in the ITM preset,
+   off elsewhere so another chapter's board is not shown ITM
+   adoption data as if it were theirs. */
+var ITM_ONLY_LAYERS = ["stretches", "gaps", "boundaries", "loops",
+  "chainage", "chapterplaces"];
+var currentChapter = null;
+function chapterPreset(code) {
+  for (var i = 0; i < CHAPTER_PRESETS.length; i++) {
+    if (CHAPTER_PRESETS[i].code === code) return CHAPTER_PRESETS[i];
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------- map */
 
 /* Shareable view (Paul, Nov 12, 2026): a #view=lat,lng,zoom link
@@ -95,6 +169,19 @@ var initialView = (function () {
 var map = L.map("map", initialView ?
   { center: initialView.center, zoom: initialView.zoom } :
   { center: [47.02, -94.95], zoom: 10 });
+/* A #chapter= link frames that chapter on first paint (the
+   layer side of the preset is applied in applyHash, once the
+   toggles exist). An explicit #view= still wins the framing. */
+(function frameInitialChapter() {
+  if (initialView) return;
+  var m = /chapter=([a-z]+)/.exec(location.hash || "");
+  var preset = m ? chapterPreset(m[1]) : null;
+  if (!preset) return;
+  currentChapter = preset.code;
+  try {
+    map.fitBounds(preset.bounds, { padding: [24, 24] });
+  } catch (e) {}
+})();
 
 /* Zoom ceiling (Paul, Nov 11, 2026 — "one more notch"): each base
    goes one level past its server's native max and upscales the
@@ -533,9 +620,25 @@ var S2_IMAGE = "https://sentinel.arcgis.com/arcgis/rest/services/Sentinel2/Image
 /* Sentinel-2 scene-date selector (Paul, Nov 25, 2026): the
    selected day's time window, shared by all ten renders. null
    means the service default — the latest scene. The window is
-   a UTC day, "startMs,endMs", appended to exportImage as
-   &time= (verified Nov 25: the same bbox renders three
-   different JPEGs for no-time, 14 Nov 2026 and 10 Oct 2026). */
+   SEVEN UTC days ending on the picked day, "startMs,endMs",
+   appended to exportImage as &time=. A single-day window
+   leaves tiles blank: the corridor spans five Sentinel-2
+   tiles on different orbits, and a day the date list offers
+   (any tile has a scene that day) may have no scene at all
+   over part of the corridor — the service then returns a
+   near-black tile (measured Nov 28: 9 Nov 2026 rendered a
+   2 KB, mean-1.0 tile over the west end, real imagery over
+   the middle and east; a 7-day window ending 9 Nov rendered
+   real imagery everywhere). The window keeps every tile's
+   latest scene on or before the picked date, so a picked
+   date never shows grey. s2DateValue holds the picked day
+   itself (the date-picker option value); the window is
+   derived from it in setS2Date. The window alone does NOT
+   fix coarse zooms: with a window the service returns a
+   blank tile when the requested pixels are coarser than
+   ~50 m (measured Nov 28 — z=10 blank at 256 px, real at
+   512 px), so getTileUrl also steps the output size up at
+   z<11 while a window is set (see there). */
 var s2TimeWindow = null;
 var ImageServerLayer = L.TileLayer.extend({
   options: { serviceUrl: null, renderingRule: null },
@@ -545,10 +648,29 @@ var ImageServerLayer = L.TileLayer.extend({
     var maxx = ((coords.x + 1) / n * 2 - 1) * R;
     var maxy = (1 - coords.y / n * 2) * R;
     var miny = (1 - (coords.y + 1) / n * 2) * R;
+    /* Output size (Nov 28, 2026): with a date window the service
+       returns a BLANK tile when the requested pixels are coarser
+       than ~50 m — measured: z=10 at 256 px (95 m/px) blank, at
+       512 px (47 m/px) real imagery; z=9 blank at 512 px, real
+       at 1024 px; z=8 blank at 1024 px, real at 2048 px; z=11+
+       fine at 256 px. So with a window, keep the output at
+       ~47 m/px: 256 px at z>=11, doubling per level below,
+       capped at 2048 px. Without a window (latest scene) the
+       service renders fine at 256 px at every zoom, so the
+       ladder applies only with a window. Leaflet sizes the tile
+       element at 256 px and the browser downscales the larger
+       image — the same pattern as retina tiles. Residual: at
+       z<=7 even 2048 px is coarser than ~50 m/px, so a dated
+       scene may still come back blank that far out. */
+    var px = 256;
+    if (s2TimeWindow && z < 11) {
+      px = Math.min(2048, 256 * Math.pow(2, 11 - z));
+    }
     return this.options.serviceUrl + "/exportImage?bbox=" +
       [minx.toFixed(1), miny.toFixed(1),
        maxx.toFixed(1), maxy.toFixed(1)].join(",") +
-      "&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng" +
+      "&bboxSR=3857&imageSR=3857&size=" + px + "," + px +
+      "&format=jpgpng" +
       "&renderingRule=" + encodeURIComponent(JSON.stringify(
         { rasterFunction: this.options.renderingRule })) +
       (s2TimeWindow ? "&time=" + s2TimeWindow : "") +
@@ -683,15 +805,15 @@ var mnCanopyHeight = L.tileLayer(
    snowmobile emphasis in step (the old Leaflet layers control
    and its baselayerchange handler are gone). */
 var BASES = [
-  { name: "Topo (OpenTopoMap)", code: "topo", label: "OpenTopoMap",
+  { name: "Topo (OpenTopoMap)", code: "topo", label: "Topo (OpenTopoMap)",
     layer: topo },
   /* Streets and Trails sit under Topo (Paul, Nov 13, 2026):
      they are the street-level working maps, so they read as
      sub-choices of Topo (indented, subChoice) rather than
      separate top-level bases. */
-  { name: "Streets (OSM)", code: "streets", label: "OpenStreetMap",
+  { name: "Streets (OSM)", code: "streets", label: "Streets (OSM)",
     layer: osm, subChoice: true },
-  { name: "Trails (CyclOSM)", code: "trails", label: "Trails",
+  { name: "Trails (CyclOSM)", code: "trails", label: "Trails (CyclOSM)",
     sub: "CyclOSM", layer: cyclosm, subChoice: true },
   { name: "Outdoors (Mapbox)", code: "mapbox", label: "Mapbox Outdoors",
     sub: "Mapbox", layer: mapboxOutdoors, subChoice: true },
@@ -722,91 +844,91 @@ var BASES = [
      not the release date — see the Wayback comment above. The
      2018, 2020 and 2024 releases are unmeasured, so those three
      labels still show the release year. */
-  { name: "Aerial 2025 (Dec)", code: "aerial-2025", label: "Aerial 2024",
+  { name: "Aerial 2025 (Dec)", code: "aerial-2025", label: "Aerial 2024 photos (Dec 2025 release)",
     sub: "Esri Wayback snapshot", layer: esriWayback2025,
     meta: "Esri Wayback release 2025-12-18 · photos taken 2024 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2025 (summer)", code: "aerial-2025-naip", label: "Aerial 2025 (summer)",
     sub: "NAIP", layer: mnAerial2025,
     meta: "USDA NAIP via MnGeo · summer 2025 · 60 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2025 (summer, infrared)", code: "aerial-2025-summer-cir", label: "Aerial 2025 (summer)",
+  { name: "Aerial 2025 (summer, infrared)", code: "aerial-2025-summer-cir", label: "Aerial 2025 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2025,
     meta: "USDA NAIP via MnGeo · summer 2025 · 60 cm · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2024 (Dec)", code: "aerial-2024", label: "Aerial 2024 (Dec)",
+  { name: "Aerial 2024 (Dec)", code: "aerial-2024", label: "Aerial 2024 (Dec 2024 release)",
     sub: "Esri Wayback snapshot", layer: esriWayback2024,
     meta: "Esri Wayback release 2024-12-12 · capture year unmeasured — label shows release year · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2023 (Dec)", code: "aerial-2023", label: "Aerial 2019",
+  { name: "Aerial 2023 (Dec)", code: "aerial-2023", label: "Aerial 2019 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2023,
     meta: "Esri Wayback release 2023-12-07 · photos taken 2019 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2023 (summer)", code: "aerial-2023-naip", label: "Aerial 2023 (summer)",
     sub: "NAIP", layer: mnAerial2023,
     meta: "USDA NAIP via MnGeo · summer 2023 · 30 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2023 (summer, infrared)", code: "aerial-2023-summer-cir", label: "Aerial 2023 (summer)",
+  { name: "Aerial 2023 (summer, infrared)", code: "aerial-2023-summer-cir", label: "Aerial 2023 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2023,
     meta: "USDA NAIP via MnGeo · summer 2023 · 30 cm · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2022 (Dec)", code: "aerial-2022", label: "Aerial 2021",
+  { name: "Aerial 2022 (Dec)", code: "aerial-2022", label: "Aerial 2021 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2022,
     meta: "Esri Wayback release 2022-12-14 · photos taken 2021 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2021 (Dec)", code: "aerial-2021", label: "Aerial 2017–19",
+  { name: "Aerial 2021 (Dec)", code: "aerial-2021", label: "Aerial 2017–19 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2021,
     meta: "Esri Wayback release 2021-12-21 · photos taken 2017–19 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2021 (summer)", code: "aerial-2021-naip", label: "Aerial 2021 (summer)",
     sub: "NAIP", layer: mnAerial2021,
     meta: "USDA NAIP via MnGeo · summer–fall 2021 · 60 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2021 (summer, infrared)", code: "aerial-2021-summer-cir", label: "Aerial 2021 (summer)",
+  { name: "Aerial 2021 (summer, infrared)", code: "aerial-2021-summer-cir", label: "Aerial 2021 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2021,
     meta: "USDA NAIP via MnGeo · summer–fall 2021 · 60 cm · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2020 (Dec)", code: "aerial-2020", label: "Aerial 2020 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2020,
     meta: "Esri Wayback release 2020-12-16 · capture year unmeasured — label shows release year · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2019 (Dec)", code: "aerial-2019", label: "Aerial 2017",
+  { name: "Aerial 2019 (Dec)", code: "aerial-2019", label: "Aerial 2017 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2019,
     meta: "Esri Wayback release 2019-12-12 · photos taken 2017 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2019 (summer)", code: "aerial-2019-naip", label: "Aerial 2019 (summer)",
     sub: "NAIP", layer: mnAerial2019,
     meta: "USDA NAIP via MnGeo · summer 2019 · 60 cm · statewide · natural colour (RGB)" },
-  { name: "Aerial 2019 (summer, infrared)", code: "aerial-2019-summer-cir", label: "Aerial 2019 (summer)",
+  { name: "Aerial 2019 (summer, infrared)", code: "aerial-2019-summer-cir", label: "Aerial 2019 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2019,
     meta: "USDA NAIP via MnGeo · summer 2019 · 60 cm · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2018 (Dec)", code: "aerial-2018", label: "Aerial 2018 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2018,
     meta: "Esri Wayback release 2018-12-14 · capture year unmeasured — label shows release year · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
-  { name: "Aerial 2018 (Itasca Co., infrared)", code: "aerial-2018-itasca-cir", label: "Aerial 2018 (Itasca Co.)",
+  { name: "Aerial 2018 (Itasca Co., infrared)", code: "aerial-2018-itasca-cir", label: "Aerial 2018 (Itasca Co., infrared)",
     sub: "Itasca Co. · 30 cm · CIR", layer: mnCir2018Itasca,
     meta: "Itasca County via MnGeo · 2018 · 30 cm (1 ft) · Itasca County only · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2017 (summer)", code: "aerial-2017-naip", label: "Aerial 2017 (summer)",
     sub: "NAIP", layer: mnAerial2017,
     meta: "USDA NAIP via MnGeo · summer 2017 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2017 (summer, infrared)", code: "aerial-2017-summer-cir", label: "Aerial 2017 (summer)",
+  { name: "Aerial 2017 (summer, infrared)", code: "aerial-2017-summer-cir", label: "Aerial 2017 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2017,
     meta: "USDA NAIP via MnGeo · summer 2017 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2015 (summer)", code: "aerial-2015-naip", label: "Aerial 2015 (summer)",
     sub: "NAIP", layer: mnAerial2015,
     meta: "USDA NAIP via MnGeo · summer 2015 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2015 (summer, infrared)", code: "aerial-2015-summer-cir", label: "Aerial 2015 (summer)",
+  { name: "Aerial 2015 (summer, infrared)", code: "aerial-2015-summer-cir", label: "Aerial 2015 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2015,
     meta: "USDA NAIP via MnGeo · summer 2015 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2014 (Dec)", code: "aerial-2014", label: "Aerial 1999",
+  { name: "Aerial 2014 (Dec)", code: "aerial-2014", label: "Aerial 1999 (Dec)",
     sub: "Esri Wayback snapshot", layer: esriWayback2014,
     meta: "Esri Wayback release 2014-12-30 · photos taken 1999 · sub-metre, varies by source tile · December snapshot · worldwide · natural colour (RGB)" },
   { name: "Aerial 2013 (spring, leaf-off)", code: "aerial-2013-spring", label: "Aerial 2013 (spring, leaf-off)",
     sub: "MnGeo NW 50 cm · SAIP", layer: mnAerial2013Spring,
     meta: "MnGeo SAIP · spring 2013, leaf-off · 50 cm · NW Minnesota, patchy over the corridor · natural colour (RGB)" },
-  { name: "Aerial 2013 (spring, leaf-off, infrared)", code: "aerial-2013-spring-cir", label: "Aerial 2013 (spring, leaf-off)",
+  { name: "Aerial 2013 (spring, leaf-off, infrared)", code: "aerial-2013-spring-cir", label: "Aerial 2013 (spring, leaf-off, infrared)",
     sub: "SAIP · 50 cm · CIR", layer: mnCir2013Spring,
     meta: "MnGeo SAIP · spring 2013, leaf-off · 50 cm · NW Minnesota, patchy over the corridor · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2013 (summer)", code: "aerial-2013-naip", label: "Aerial 2013 (summer)",
     sub: "NAIP", layer: mnAerial2013,
     meta: "USDA NAIP via MnGeo · summer 2013 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2013 (summer, infrared)", code: "aerial-2013-summer-cir", label: "Aerial 2013 (summer)",
+  { name: "Aerial 2013 (summer, infrared)", code: "aerial-2013-summer-cir", label: "Aerial 2013 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2013,
     meta: "USDA NAIP via MnGeo · summer 2013 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
-  { name: "Aerial 2013 (north, infrared)", code: "aerial-2013-north-cir", label: "Aerial 2013 (north)",
+  { name: "Aerial 2013 (north, infrared)", code: "aerial-2013-north-cir", label: "Aerial 2013 (north, infrared)",
     sub: "MnGeo North · 30 cm · CIR", layer: mnCir2013North,
     meta: "MnGeo · 2013 · 30 cm (1 ft) · northern Minnesota, incl. Grand Rapids · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2012 (fall)", code: "aerial-2012-fall", label: "Aerial 2012 (fall)",
     sub: "MnGeo Central", layer: mnAerial2012Fall,
     meta: "MnGeo · fall 2012 · 50 cm · Central Minnesota · natural colour (RGB)" },
-  { name: "Aerial 2012 (fall, infrared)", code: "aerial-2012-fall-cir", label: "Aerial 2012 (fall)",
+  { name: "Aerial 2012 (fall, infrared)", code: "aerial-2012-fall-cir", label: "Aerial 2012 (fall, infrared)",
     sub: "MnGeo Central · 50 cm · CIR", layer: mnCir2012Fall,
     meta: "MnGeo · fall 2012 · 50 cm · Central Minnesota · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2010 (summer)", code: "aerial-2010-naip", label: "Aerial 2010 (summer)",
@@ -818,7 +940,7 @@ var BASES = [
   { name: "Aerial 2008 (summer)", code: "aerial-2008-naip", label: "Aerial 2008 (summer)",
     sub: "NAIP", layer: mnAerial2008,
     meta: "USDA NAIP via MnGeo · summer 2008 · 1 m · statewide · natural colour (RGB)" },
-  { name: "Aerial 2008 (summer, infrared)", code: "aerial-2008-summer-cir", label: "Aerial 2008 (summer)",
+  { name: "Aerial 2008 (summer, infrared)", code: "aerial-2008-summer-cir", label: "Aerial 2008 (summer, infrared)",
     sub: "NAIP · CIR", layer: mnCir2008,
     meta: "USDA NAIP via MnGeo · summer 2008 · 1 m · statewide · false-colour infrared (NIR–red–green)" },
   { name: "Aerial 2006 (summer/fall)", code: "aerial-2006", label: "Aerial 2006 (summer/fall)",
@@ -840,19 +962,19 @@ var BASES = [
        arrive. */
     date: "Jun–Sep 2025",
     meta: "Esri World Imagery (Maxar et al.) · captured Jun–Sep 2025 along the corridor (measured Nov 25 at 3 points; varies by location) · 0.31–0.5 m · worldwide · natural colour (RGB)" },
-  { name: "Aerial + Topo (NAIP 2023/25)", code: "aerial-topo", label: "Aerial + Topo",
+  { name: "Aerial + Topo (NAIP 2023/25)", code: "aerial-topo", label: "Aerial + Topo (NAIP 2023/25)",
     sub: "NAIP with topo labels", layer: usgsImageryTopo,
     date: "NAIP 2023/25",
     meta: "USGS The National Map (NAIP 2023/25) · 30–60 cm · statewide · natural colour (RGB) + topo labels" },
   /* Sentinel-2 band combinations (Paul, Nov 25, 2026): the
-     nonstandard renders, in the Landsat & Sentinel-2 menu
+     nonstandard renders, in the Sentinel menu
      below the aerial menu — each is one current mosaic, not a
      year aerial, so they do not belong in the year menu. ORDER
      is provisional (CIR first, the rest best-guess usefulness)
      until Paul ranks them — reorder this block to re-rank.
      imagery: true keeps the label treatment setBase gives the
      "Aerial" bases. */
-  { name: "Sentinel-2 — Color Infrared", code: "s2-cir", label: "Sentinel-2 CIR",
+  { name: "Sentinel-2 — Color Infrared", code: "s2-cir", label: "Sentinel-2 Color Infrared",
     sub: "10 m · latest scene", layer: s2Cir, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · NIR–red–green false colour · healthy vegetation bright red" },
   { name: "Sentinel-2 — Agriculture", code: "s2-agriculture", label: "Sentinel-2 Agriculture",
@@ -867,7 +989,7 @@ var BASES = [
   { name: "Sentinel-2 — Geology", code: "s2-geology", label: "Sentinel-2 Geology",
     sub: "10 m · latest scene", layer: s2Geology, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · SWIR-2–SWIR-1–blue · rock and soil types" },
-  { name: "Sentinel-2 — Short-wave Infrared", code: "s2-swir", label: "Sentinel-2 SWIR",
+  { name: "Sentinel-2 — Short-wave Infrared", code: "s2-swir", label: "Sentinel-2 Short-wave Infrared",
     sub: "10 m · latest scene", layer: s2Swir, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · SWIR-2–SWIR-1–red · moisture and burn scars" },
   { name: "Sentinel-2 — Bathymetric", code: "s2-bathymetric", label: "Sentinel-2 Bathymetric",
@@ -882,9 +1004,9 @@ var BASES = [
   { name: "Sentinel-2 — Water Index", code: "s2-ndwi", label: "Sentinel-2 Water Index",
     sub: "10 m · latest scene", layer: s2Ndwi, imagery: true,
     meta: "Sentinel-2 (ESA) via Esri · latest scene (mosaic; vintage varies by tile) · 10 m · NDWI (green−NIR)/(green+NIR), greyscale · open water bright" },
-  { name: "USGS Topo 1:24k", code: "usgs", label: "USGS Topo",
+  { name: "USGS Topo 1:24k", code: "usgs", label: "USGS Topo 1:24k",
     sub: "1:24k quadrangles", layer: usgsTopo },
-  { name: "National Geographic (Esri)", code: "natgeo", label: "National Geographic",
+  { name: "National Geographic (Esri)", code: "natgeo", label: "National Geographic (Esri)",
     layer: esriNatGeo },
   /* White — no basemap (Paul, Nov 17, 2026; moved to the END of
      the list Nov 18, 2026, Paul): last in the list, so one tap
@@ -892,7 +1014,7 @@ var BASES = [
      Topo stays the default (see currentBase below). The label is
      two lines like the other entries: "White" with the smaller
      unbolded sub "no base map", no hyphen. */
-  { name: "White — no basemap", code: "white", label: "White",
+  { name: "White — no basemap", code: "white", label: "White — no basemap",
     sub: "no base map", layer: whiteBase, white: true },
   /* Retired Nov 11, 2026 (design review §7): the two canopy
      bases are the Tree height overlay's source now, not
@@ -929,18 +1051,19 @@ function setBase(name) {
   document.body.classList.toggle("winter", winterMode);
   if (accessLayerRef) accessLayerRef.setStyle(accessStyle);
   markActiveBase(name);
-  showAerialMeta();
   showImageryDate();
   showS2Date();
   writeShareHash(); /* a base change is a new shareable view */
 }
-/* Basemap menus (Paul, Nov 26, 2026): three pull-downs, not
-   buttons — Base map, Aerial photography, Landsat & Sentinel-2.
-   A base is a year aerial when its name starts with "Aerial "
-   + a 4-digit year; the aerial menu also holds the two
-   non-year aerials ("Aerial (Esri)" and "Aerial + Topo").
-   The satellite menu holds the Sentinel-2 renders today;
-   Landsat entries join it when the Landsat layer is built. */
+/* Basemap menus (Paul, Nov 27, 2026; Landsat menu removed
+   Nov 28, 2026, Paul): one compact row, three pull-downs —
+   Basemap, Aerial Photography, Sentinel — plus an info
+   button. There is no Landsat data, so there is no Landsat
+   menu; the slot returns if the renders are ever built. A
+   base is a year aerial when its name starts with
+   "Aerial " + a 4-digit year; the aerial menu also holds the
+   two non-year aerials ("Aerial (Esri)" and "Aerial +
+   Topo"). */
 var baseSelect = null, yearSelect = null, satelliteSelect = null;
 function isAerialYear(def) {
   return /^Aerial \d{4}/.test(def.name);
@@ -949,8 +1072,17 @@ function isAerialMenu(def) {
   return isAerialYear(def) || def.code === "esri-aerial" ||
     def.code === "aerial-topo";
 }
+/* Landsat (Paul, Nov 27, 2026; menu removed Nov 28, 2026,
+   Paul — there is no Landsat data): no Landsat renders exist
+   yet — the layer is designed
+   (docs/landsat-date-picker-2026-11-26.md) but not built —
+   so isLandsat matches nothing today. The predicate stays
+   so the menu can return if the renders land. */
+function isLandsat(def) {
+  return !!def && /^Landsat/.test(def.name);
+}
 function isSatellite(def) {
-  return isSentinel2(def);
+  return isSentinel2(def) || isLandsat(def);
 }
 function isPlainBase(def) {
   return !isAerialMenu(def) && !isSatellite(def);
@@ -1034,31 +1166,7 @@ function markActiveBase(name) {
       aerialLeafColor(def) : "";
   }
   if (satelliteSelect) {
-    satelliteSelect.value = (def && isSatellite(def)) ? name : "";
-  }
-}
-/* Aerial metadata readout (Paul, Nov 25, 2026): the current
-   aerial base's source line — resolution, provider, vintage,
-   season, coverage, bands — shown directly below the year
-   menu, and ONLY while an aerial base is chosen. Every aerial
-   BASES entry carries a `meta` string; every other base has
-   none, so the readout hides itself for non-aerial bases. */
-var aerialMetaEl = null;
-function showAerialMeta() {
-  if (!aerialMetaEl) return;
-  var meta = currentBase && currentBase.meta;
-  /* Sentinel-2 scene date (Paul, Nov 25, 2026): when a dated
-     scene is chosen, the meta line says so instead of
-     "latest scene". */
-  if (meta && currentBase && isSentinel2(currentBase) && s2Date) {
-    meta = meta.replace("latest scene", "scene " + s2Date.label);
-  }
-  if (meta) {
-    aerialMetaEl.textContent = meta;
-    aerialMetaEl.style.display = "";
-  } else {
-    aerialMetaEl.textContent = "";
-    aerialMetaEl.style.display = "none";
+    satelliteSelect.value = (def && isSentinel2(def)) ? name : "";
   }
 }
 function isSentinel2(def) {
@@ -1071,14 +1179,16 @@ function isSentinel2(def) {
    the documented "source · vintage · resolution · season ·
    coverage · bands" shape — second segment, capitalised; a
    base may override it with an explicit `date`. Sentinel-2
-   shows the chosen scene date, or "Latest scene" by default.
+   shows the chosen scene date as "to <date>" (each tile's
+   latest scene on or before it), or "Latest scene" by
+   default.
    Two entries break the meta shape and carry explicit dates:
    "Aerial (Esri)" (measured, see below) and "Aerial + Topo"
    (vintage sits in its first segment). */
 var imageryDateEl = null;
 function imageryDateFor(def) {
   if (!def || !def.meta) return null;
-  if (isSentinel2(def)) return s2Date ? s2Date.label : "Latest scene";
+  if (isSentinel2(def)) return s2Date ? "to " + s2Date.label : "Latest scene";
   if (def.date) return def.date;
   var parts = def.meta.split(" · ");
   if (parts.length < 2) return null;
@@ -1102,23 +1212,117 @@ function imageryDateFor(def) {
   }
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
+/* Corner date readout (Paul, Nov 25, 2026; extended Nov 28,
+   2026 — date/season by the source): one line per active
+   time-stamped source in the map's bottom-right corner. The
+   imagery base names its source ("Sentinel-2: to 9 Nov 2026",
+   "Aerial: Jun–Sep 2025"); the live fire layers add their own
+   lines while they are on. Every date is measured — the
+   imagery date from the base's metadata or the chosen scene,
+   the fire count and as-of from the live fetch — never
+   invented. */
 function showImageryDate() {
   if (!imageryDateEl) return;
+  var lines = [];
   var d = currentBase && imageryDateFor(currentBase);
   if (d) {
-    imageryDateEl.textContent = "Imagery: " + d;
-    imageryDateEl.style.display = "";
-  } else {
+    var src = isSentinel2(currentBase) ? "Sentinel-2" :
+      (isAerialMenu(currentBase) ? "Aerial" : "Imagery");
+    lines.push(src + ": " + d);
+  }
+  if (typeof LAYERS !== "undefined") {
+    var fd = layerById("fireincidents");
+    if (fd && fd.box && fd.box.checked) {
+      var count = fireCount === null ? "loading…" :
+        (fireCount === 0 ? "none in corridor" :
+          fireCount + (fireCount === 1 ? " fire" : " fires") +
+          " in corridor");
+      lines.push("Wildfire incidents: " + count +
+        (fireAsOfMs ? " · live " + s2DateLabel(fireAsOfMs) : ""));
+    }
+    var nn = layerById("nisar-gcov-rgb");
+    if (nn && nn.box && nn.box.checked) {
+      lines.push(nisarDateSet === "20261120" ?
+        "NISAR GCOV RGB: 20261120 (Border Route Trail, single frame 041_D_064)" :
+        "NISAR GCOV RGB: 20261122 to 20261127 (frames on different dates)");
+    }
+    var fv = layerById("firehotspots-viirs");
+    if (fv && fv.box && fv.box.checked) {
+      lines.push("Fire hotspots (VIIRS, 375 m): latest day");
+    }
+    var fm = layerById("firehotspots-modis");
+    if (fm && fm.box && fm.box.checked) {
+      lines.push("Fire hotspots (MODIS, 1 km): latest day");
+    }
+  }
+  if (!lines.length) {
     imageryDateEl.textContent = "";
     imageryDateEl.style.display = "none";
+    return;
   }
+  imageryDateEl.innerHTML = "";
+  lines.forEach(function (t) {
+    var div = document.createElement("div");
+    div.textContent = t;
+    imageryDateEl.appendChild(div);
+  });
+  imageryDateEl.style.display = "";
 }
 /* Sentinel-2 scene-date selector (Paul, Nov 25, 2026): the
    selector lives below the satellite render menu and shows
    ONLY while a Sentinel-2 base is active. s2Date is the chosen
-   day ({label, startMs, endMs}) or null for the latest scene. */
+   day ({label, startMs, endMs}) or null for the latest scene.
+   The tile requests use a 7-day window ending on the chosen
+   day (see s2TimeWindow above), so the corner chip says
+   "to <date>" — each tile shows its latest scene on or
+   before the picked date, not a scene from that date itself. */
+/* NISAR date set (added by build_nisar_corridor.py --stage wire): the <date-set> segment of the nisar-gcov-rgb tile URL. */
+var nisarDateSet = "20261122-20261127";
+/* Layer titles per date set — the toggle row's tooltip is the def's
+   title, so the selector keeps it in step with the set on screen. */
+var NISAR_GCOV_TITLES = {
+  "20261122-20261127": "NASA-ISRO NISAR L-band GCOV backscatter, RGB (HH, HV, HH/HV) — corridor only, 250 m either side of the trail + the Arrowhead reroute + the Star of the North trail. Scenes 20261122 to 20261127 (frames on different dates). Full native resolution. Blend with the basemap (multiply) is a checkbox under the layer in the panel, on by default.",
+  "20261120": "NASA-ISRO NISAR L-band GCOV backscatter, RGB (HH, HV, HH/HV) — Border Route Trail only, 250 m either side of the filed line (74 km), single frame 041_D_064 on 20 Nov 2026, 53 tiles. Full native resolution. Blend with the basemap (multiply) is a checkbox under the layer in the panel, on by default.",
+};
+/* NISAR date-set helpers: rebuildNisarLayer drops the old tile layer
+   and builds a fresh one from the current date-set var, but only if
+   the toggle is on; nisarDateSelectRow adds the <select> under the
+   GCOV layer's toggle that drives it. The selector is always visible
+   (like the blend checkbox), not only while the layer is on — the
+   choice is remembered and applies when the layer is next switched
+   on. Not persisted in the share hash — the hash only tracks layer ids. */
+function rebuildNisarLayer(def) {
+  if (def.layer) { map.removeLayer(def.layer); def.layer = null; }
+  if (def.box && def.box.checked) ensureLayer(def, false);
+  showImageryDate();
+}
+function nisarDateSelectRow(label, afterEl, def, choices, current, titles, setVar) {
+  var row = document.createElement("label");
+  row.style.paddingLeft = "24px";
+  var sel = document.createElement("select");
+  sel.setAttribute("aria-label", def.label + " date set");
+  choices.forEach(function (c) {
+    var opt = document.createElement("option");
+    opt.value = c[0];
+    opt.textContent = c[1];
+    if (c[0] === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  row.appendChild(sel);
+  row.title = "Switch the date set for this layer. The layer re-renders; the corner chip and the layer title update to match.";
+  sel.addEventListener("change", function () {
+    setVar(sel.value);
+    if (titles && titles[sel.value]) {
+      def.title = titles[sel.value];
+      if (def._label) def._label.title = def.title;
+    }
+    rebuildNisarLayer(def);
+  });
+  label.parentNode.insertBefore(row, afterEl ? afterEl.nextSibling : label.nextSibling);
+  return row;
+}
 var s2DateWrapEl = null, s2DateSelectEl = null;
-var s2Date = null, s2DatesLoaded = false;
+var s2Date = null, s2DatesLoaded = false, s2DateValue = "";
 var S2_QUERY_BBOX = { xmin: -95.62, ymin: 46.93, xmax: -94.28, ymax: 47.19 };
 function showS2Date() {
   if (!s2DateWrapEl) return;
@@ -1187,7 +1391,7 @@ function loadS2Dates() {
       s2DateSelectEl.appendChild(opt);
     });
     /* Keep the current selection if the list reloaded. */
-    s2DateSelectEl.value = s2TimeWindow || "";
+    s2DateSelectEl.value = s2DateValue || "";
   }).catch(function () {
     s2DateSelectEl.innerHTML = "";
     var opt = document.createElement("option");
@@ -1197,6 +1401,7 @@ function loadS2Dates() {
   });
 }
 function setS2Date(value) {
+  s2DateValue = value || "";
   if (!value) {
     s2Date = null;
     s2TimeWindow = null;
@@ -1205,7 +1410,10 @@ function setS2Date(value) {
     var startMs = parseInt(parts[0], 10);
     s2Date = { label: s2DateLabel(startMs),
       startMs: startMs, endMs: parseInt(parts[1], 10) };
-    s2TimeWindow = value;
+    /* Seven-day window ending on the picked day (see
+       s2TimeWindow above): the picked day alone can leave
+       tiles with no scene that day blank. */
+    s2TimeWindow = (startMs - 6 * 86400000) + "," + s2Date.endMs;
   }
   /* Re-render the active Sentinel-2 layer for the chosen day;
      the other nine renders share the same window and pick it up
@@ -1216,7 +1424,6 @@ function setS2Date(value) {
   }
   updateS2Subs();
   showImageryDate();
-  showAerialMeta();
 }
 /* The satellite menu's Sentinel-2 options say "10 m · latest
    scene"; when a date is chosen they say which date, so the
@@ -1258,63 +1465,141 @@ function baseByCode(code) {
 (function buildBackground() {
   var main = document.getElementById("background-choices");
   if (!main) return;
-  /* Base-map menu (Paul, Nov 26, 2026): the plain bases — the
-     map-style choices — as one pull-down, same pattern as the
-     aerial menu below it. The sub-choices (Streets, Trails,
-     Outdoors under Topo) sit right after Topo in the order,
-     which is what marks them as belonging to Topo. */
-  function baseMenu() {
+  /* Compact basemap row (Paul, Nov 27, 2026; three menus
+     from Nov 28, 2026, Paul): one row, three labelled
+     selects side by side — Basemap, Aerial Photography,
+     Sentinel — plus a small info button. No other text in
+     the row: the source notes live in the info panel. One
+     basemap on screen at a time — setBase swaps the layer,
+     and markActiveBase keeps each select showing the current
+     base only when it belongs to that select. */
+  function cell(labelText, selectId, extraClass) {
     var wrap = document.createElement("div");
-    wrap.className = "bg-year-wrap";
+    wrap.className = "bg-cell" + (extraClass ? " " + extraClass : "");
     var label = document.createElement("label");
     label.className = "bg-year-label";
-    label.setAttribute("for", "bg-base-select");
-    label.textContent = "Base map";
+    label.setAttribute("for", selectId);
+    label.textContent = labelText;
     var sel = document.createElement("select");
-    sel.id = "bg-base-select";
+    sel.id = selectId;
     sel.className = "bg-year-select";
     var ph = document.createElement("option");
     ph.value = "";
-    ph.textContent = "Choose a base map…";
+    ph.textContent = "—";
     sel.appendChild(ph);
-    BASES.forEach(function (def) {
-      if (!isPlainBase(def)) return;
-      var opt = document.createElement("option");
-      opt.value = def.name;
-      opt.textContent = def.label + (def.sub ? " " + def.sub : "");
-      sel.appendChild(opt);
-    });
     sel.addEventListener("change", function () {
       if (sel.value) setBase(sel.value);
     });
     wrap.appendChild(label);
     wrap.appendChild(sel);
-    baseSelect = sel;
-    return wrap;
+    return { wrap: wrap, sel: sel };
   }
-  /* Aerial menu (Paul, Nov 26, 2026): the aerials live in one
-     menu, newest first (BASES order). The two non-year aerials
-     ("Aerial (Esri)", "Aerial + Topo") sit at the end of the
-     same menu — they are aerial photography, just not
-     year-dated — so the label is "Aerial photography" now,
-     not "by year". */
+  /* Info button + panel (Paul, Nov 27, 2026): one small
+     button at the row's end; it opens a short panel on where
+     each source comes from, what to expect, and how good the
+     dates are — text drawn from SOURCES.md and the
+     aerial-year / Landsat verification docs, not new
+     research. */
+  function infoPanel() {
+    var panel = document.createElement("div");
+    panel.id = "bg-info-panel";
+    panel.className = "bg-info-panel";
+    panel.hidden = true;
+    panel.innerHTML =
+      "<h3>Where the imagery comes from</h3>" +
+      "<p><strong>Basemap</strong> — map styles, not photos. " +
+      "Topo (OpenTopoMap, the default) draws OpenStreetMap " +
+      "data with contours and hillshading; Streets is the " +
+      "plain OSM rendering; Trails (CyclOSM) emphasises " +
+      "paths; LiDAR Shaded is MnGeo 1 m LiDAR hillshade; USGS " +
+      "Topo 1:24k is the quadrangle series; National " +
+      "Geographic is Esri's; White is no base at all.</p>" +
+      "<p><strong>Aerial Photography</strong> — year-by-year " +
+      "aerial photos, newest first. MnGeo NAIP flights " +
+      "(2003–2025, summer leaf-on unless noted) carry the " +
+      "year in MnGeo's own layer title — high confidence. " +
+      "Esri Wayback releases are labelled by the year the " +
+      "photos were taken, measured from Esri's per-tile " +
+      "dates at three corridor points — medium-high " +
+      "confidence; the 2018, 2020 and 2024 releases are " +
+      "unmeasured, so their labels show the release year, " +
+      "not the capture year. Menu colours: green leaf-on, " +
+      "black leaf-off, red infrared (CIR). Current Esri " +
+      "imagery is Jun–Sep 2025, measured.</p>" +
+      "<p><strong>Landsat</strong> — not built yet; this menu " +
+      "is ready for the renders when they land. Landsat is " +
+      "30 m, coarser than Sentinel-2's 10 m; its one thing " +
+      "Sentinel-2 lacks is thermal (surface temperature). " +
+      "Date picking needs the lockRaster mechanism — the " +
+      "Esri Landsat service ignores date requests. Verified " +
+      "Nov 26, 2026.</p>" +
+      "<p><strong>Sentinel</strong> — Sentinel-2, ESA via " +
+      "Esri, 10 m. Ten renders — infrared, agriculture, " +
+      "NDVI, NDMI, geology, water and more. Latest scene by " +
+      "default; the scene-date picker lists the 12 newest " +
+      "clear days over the trail (cloud under 30%) — cloud " +
+      "is the worst tile in the scene. Picking a date shows " +
+      "each tile's latest scene on or before that date (a " +
+      "7-day window), so no part of the corridor comes back " +
+      "blank — the corridor spans five tiles on different " +
+      "orbits, and a single day rarely covers all five. " +
+      "Verified Nov 25–28, 2026.</p>" +
+      "<p>Full detail: <a href=\"data-sources.html\" " +
+      "target=\"_blank\" rel=\"noopener\">Data sources</a>.</p>";
+    return panel;
+  }
+  function infoButton() {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bg-info-btn";
+    btn.id = "bg-info-btn";
+    btn.textContent = "ⓘ";
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-controls", "bg-info-panel");
+    btn.setAttribute("aria-label", "About the imagery sources");
+    btn.title = "About the imagery sources";
+    btn.addEventListener("click", function () {
+      var panel = document.getElementById("bg-info-panel");
+      var open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    return btn;
+  }
+  function baseMenu() {
+    /* The plain bases — the map-style choices. The
+       sub-choices (Streets, Trails, Outdoors under Topo) sit
+       right after Topo in the order, which is what marks them
+       as belonging to Topo. Options show the label only (Paul,
+       Nov 28, 2026): the label + sub form ("Mapbox Outdoors
+       Mapbox") repeats the provider and truncates the closed
+       menu to a stub — "Topo" reads where "OpenTopoMap"
+       showed as "Op…". The provider stays credited in the
+       attribution line and the info panel. Labels lengthened
+       Nov 29, 2026 (Paul): infrared entries carry
+       ", infrared", the two 2024 Wayback Dec entries are
+       spelled out, base labels carry the provider — the year
+       numbers are unchanged (measured photo years; see the
+       aerial-year doc). */
+    var c = cell("Basemap", "bg-base-select", "bg-cell-base");
+    BASES.forEach(function (def) {
+      if (!isPlainBase(def)) return;
+      var opt = document.createElement("option");
+      opt.value = def.name;
+      opt.textContent = def.label;
+      c.sel.appendChild(opt);
+    });
+    baseSelect = c.sel;
+    return c.wrap;
+  }
   function yearMenu() {
-    var wrap = document.createElement("div");
-    wrap.className = "bg-year-wrap";
-    var label = document.createElement("label");
-    label.className = "bg-year-label";
-    label.setAttribute("for", "bg-year-select");
-    label.textContent = "Aerial photography";
-    var note = document.createElement("div");
-    note.className = "bg-year-note";
-    note.textContent = "Wayback entries are labelled by the year the photo was taken; some span more than one year. Every entry shows its leaf status — leaf-on in green, leaf-off in black, fall for autumn colour, mixed where a flight spans seasons, season unknown where no flight date is recorded. Infrared (CIR) entries are red.";
-    var sel = document.createElement("select");
-    sel.id = "bg-year-select";
-    sel.className = "bg-year-select";
-    var ph = document.createElement("option");
-    ph.value = "";
-    ph.textContent = "Choose a year…";
-    sel.appendChild(ph);
+    /* The aerials, newest first (BASES order). The two
+       non-year aerials ("Aerial (Esri)", "Aerial + Topo") sit
+       at the end of the same menu — they are aerial
+       photography, just not year-dated. Leaf status rides on
+       each option (green leaf-on, black leaf-off, red
+       infrared); the explanation lives in the info panel. */
+    var c = cell("Aerial Photography", "bg-year-select", "bg-cell-aerial");
     BASES.forEach(function (def) {
       if (!isAerialMenu(def)) return;
       var opt = document.createElement("option");
@@ -1323,100 +1608,60 @@ function baseByCode(code) {
         (def.sub ? " · " + def.sub : "");
       var leafColor = aerialLeafColor(def);
       if (leafColor) opt.style.color = leafColor;
-      sel.appendChild(opt);
+      c.sel.appendChild(opt);
     });
-    sel.addEventListener("change", function () {
-      if (sel.value) setBase(sel.value);
-    });
-    wrap.appendChild(label);
-    wrap.appendChild(note);
-    wrap.appendChild(sel);
-    /* Aerial metadata readout (Paul, Nov 25, 2026): one line
-       directly below the menu, filled by showAerialMeta() from
-       the current base's `meta` — hidden unless the current
-       base is an aerial source. */
-    var metaEl = document.createElement("div");
-    metaEl.id = "bg-aerial-meta";
-    metaEl.className = "bg-aerial-meta";
-    metaEl.style.display = "none";
-    wrap.appendChild(metaEl);
-    aerialMetaEl = metaEl;
-    yearSelect = sel;
-    return wrap;
+    yearSelect = c.sel;
+    return c.wrap;
   }
-  /* Satellite menu (Paul, Nov 26, 2026): the Landsat and
-     Sentinel-2 renders, one pull-down under the aerial menu.
-     Today that is the ten Sentinel-2 renders; Landsat entries
-     join this menu when the Landsat layer is built. */
-  function satelliteMenu() {
-    var wrap = document.createElement("div");
-    wrap.className = "bg-year-wrap";
-    var label = document.createElement("label");
-    label.className = "bg-year-label";
-    label.setAttribute("for", "bg-satellite-select");
-    label.textContent = "Landsat & Sentinel-2";
-    var note = document.createElement("div");
-    note.className = "bg-year-note";
-    note.textContent = "Satellite renders — Sentinel-2 at 10 m, latest scene unless a date is chosen below. Landsat renders join this menu when the Landsat layer is built.";
-    var sel = document.createElement("select");
-    sel.id = "bg-satellite-select";
-    sel.className = "bg-year-select";
-    var ph = document.createElement("option");
-    ph.value = "";
-    ph.textContent = "Choose a render…";
-    sel.appendChild(ph);
+  function sentinelMenu() {
+    /* The ten Sentinel-2 renders. */
+    var c = cell("Sentinel", "bg-satellite-select");
     BASES.forEach(function (def) {
-      if (!isSatellite(def)) return;
+      if (!isSentinel2(def)) return;
       var opt = document.createElement("option");
       opt.value = def.name;
       opt.textContent = s2OptionLabel(def);
-      sel.appendChild(opt);
+      c.sel.appendChild(opt);
     });
-    sel.addEventListener("change", function () {
-      if (sel.value) setBase(sel.value);
-    });
-    wrap.appendChild(label);
-    wrap.appendChild(note);
-    wrap.appendChild(sel);
-    /* Sentinel-2 scene-date selector (Paul, Nov 25, 2026;
-       moved here Nov 26): below the render menu, shown only
-       while a Sentinel-2 base is active (see showS2Date).
-       The list is fetched live from the service on first use,
-       so it never goes stale. */
-    var s2Wrap = document.createElement("div");
-    s2Wrap.id = "bg-s2-date-wrap";
-    s2Wrap.className = "bg-s2-date-wrap";
-    s2Wrap.style.display = "none";
-    var s2Label = document.createElement("label");
-    s2Label.className = "bg-year-label";
-    s2Label.setAttribute("for", "bg-s2-date-select");
-    s2Label.textContent = "Sentinel-2 scene date";
-    var s2Note = document.createElement("div");
-    s2Note.className = "bg-year-note";
-    s2Note.textContent = "Scenes over the trail, clearest recent first — cloud is the worst tile in the scene. Choosing a date re-renders all ten Sentinel-2 renders for that day.";
-    var s2Sel = document.createElement("select");
-    s2Sel.id = "bg-s2-date-select";
-    s2Sel.className = "bg-year-select";
-    s2Sel.addEventListener("change", function () {
-      setS2Date(s2Sel.value);
-    });
-    s2Wrap.appendChild(s2Label);
-    s2Wrap.appendChild(s2Note);
-    s2Wrap.appendChild(s2Sel);
-    wrap.appendChild(s2Wrap);
-    s2DateWrapEl = s2Wrap;
-    s2DateSelectEl = s2Sel;
-    satelliteSelect = sel;
-    return wrap;
+    satelliteSelect = c.sel;
+    return c.wrap;
   }
-  /* The three menus, in order: base map, aerial photography,
-     satellite renders. One basemap on screen at a time —
-     setBase swaps the layer, and markActiveBase keeps each
-     menu showing the current base only when it belongs to
-     that menu. */
-  main.appendChild(baseMenu());
-  main.appendChild(yearMenu());
-  main.appendChild(satelliteMenu());
+  /* The row: the three selects side by side, info button at
+     the end. Below it, the info panel (hidden until the
+     button opens it) and the Sentinel-2 scene-date picker
+     (only while a Sentinel-2 base is active) — the date
+     list is fetched live from the service on first use, so it
+     never goes stale. */
+  var row = document.createElement("div");
+  row.className = "bg-row";
+  row.appendChild(baseMenu());
+  row.appendChild(yearMenu());
+  row.appendChild(sentinelMenu());
+  row.appendChild(infoButton());
+  main.appendChild(row);
+  main.appendChild(infoPanel());
+  /* Sentinel-2 scene-date selector (Paul, Nov 25, 2026):
+     below the row, shown only while a Sentinel-2 base is
+     active (see showS2Date). */
+  var s2Wrap = document.createElement("div");
+  s2Wrap.id = "bg-s2-date-wrap";
+  s2Wrap.className = "bg-s2-date-wrap";
+  s2Wrap.style.display = "none";
+  var s2Label = document.createElement("label");
+  s2Label.className = "bg-year-label";
+  s2Label.setAttribute("for", "bg-s2-date-select");
+  s2Label.textContent = "Sentinel-2 scene date";
+  var s2Sel = document.createElement("select");
+  s2Sel.id = "bg-s2-date-select";
+  s2Sel.className = "bg-year-select";
+  s2Sel.addEventListener("change", function () {
+    setS2Date(s2Sel.value);
+  });
+  s2Wrap.appendChild(s2Label);
+  s2Wrap.appendChild(s2Sel);
+  main.appendChild(s2Wrap);
+  s2DateWrapEl = s2Wrap;
+  s2DateSelectEl = s2Sel;
   markActiveBase(currentBase.name);
   /* Basemap is a pull-down (Paul, Nov 13, 2026): the menus
      start hidden behind a disclosure on the Basemap heading;
@@ -1531,7 +1776,9 @@ var casingRegister = "paper";
 var trailCasingLayer = null, trailCoreLayer = null;
 var stretchCasingLayer = null, stretchLinesLayer = null;
 var gapCasingLayer = null, gapCoreLayer = null, gapsGroupRef = null;
-var accessLayerRef = null, roadsGroupRef = null, parcelsLayerRef = null;
+var accessLayerRef = null, roadsGroupRef = null, ownershipLayerRef = null;
+var ownershipDotsRef = null; /* low-zoom centroid dots, ownership */
+var timberLayerRefs = []; /* restyled on zoom: outline weight scales (Paul, Dec 14) */
 var printMode = false;
 var winterMode = false;
 
@@ -1544,7 +1791,7 @@ function applyCasings() {
 }
 
 /* Zoom-stepped restyles (§2.1–2.3 weights, §2.5 tick fade, §2.8
-   parcel gate via parcelStyle, §2.9/§2.10 band gates via the style
+   parcel gate via ownershipStyle, §2.9/§2.10 band gates via the style
    functions) plus the Places Z3 gate and the annotation pass. */
 function applyZoomStyles() {
   currentBand = zoomBand();
@@ -1556,7 +1803,17 @@ function applyZoomStyles() {
   if (roadsGroupRef) {
     roadsGroupRef.eachLayer(function (l) { l.setStyle(roadStyle); });
   }
-  if (parcelsLayerRef) parcelsLayerRef.setStyle(parcelStyle);
+  if (ownershipLayerRef) ownershipLayerRef.setStyle(ownershipStyle);
+  if (ownershipDotsRef) {
+    var dr = z <= 9 ? 6 : (z === 10 ? 4 : 0);
+    ownershipDotsRef.eachLayer(function (l) {
+      l.setRadius(dr);
+      l.setStyle({ opacity: dr ? 1 : 0, fillOpacity: dr ? 0.95 : 0 });
+    });
+  }
+  timberLayerRefs.forEach(function (l) {
+    l.setStyle(l._timberStyleFn);
+  });
   /* §2.5: section ticks fade to 0.55 in band Z1 and are not
      rendered at z ≤ 8; termini ticks are unchanged. */
   var tickOp = z <= 8 ? 0 : (currentBand === 1 ? 0.55 : 1);
@@ -1905,32 +2162,63 @@ function printAccessStyle(f, s) {
    imagery, so it reads on light paper, dark LiDAR hillshade,
    summer satellite and CIR red alike (complementary to red); it
    is clear of the gov-owned blues/greens/ambers/pink, timber
-   lime, the reroute blue wash and the reservation violet.
+   reds, the reroute blue wash and the reservation violet.
    Crossed vs adjoining is now dash-only — solid = the trail
    crosses the parcel, dashed "3 3" = adjoining ring — same
    color, same fill. Same color in the NCT full viewer and the
    Leech Lake viewer (see docs/parcels-color-2026-11-25.md). */
-function parcelStyle(f) {
-  var crossed = f.properties.corridor === "crossed";
+
+
+/* Parcel ownership, statewide (Paul, Dec 25, 2026): ONE layer —
+   parcels the Minnesota NCT crosses plus the adjoining ring,
+   plus the full Arrowhead reroute polygon set retained as a
+   planning area; colored by ownership class, dashed heavy
+   outline = trail crosses parcel, agreement unknown. Owner
+   name/address published per Nov 10, 2026 ruling. Replaces
+   the five old parcel layers; Driftless parcels removed. */
+var OWNERSHIP_STYLES = {
+  "federal-usfs": ["#1d4ed8","#1e3a8a"], "federal-other": ["#3b82f6","#1e40af"],
+  "state": ["#15803d","#166534"], "county-tax-forfeited": ["#a8a29e","#57534e"],
+  "county": ["#78716c","#44403c"], "tribal": ["#be185d","#9d174d"],
+  "municipal": ["#9333ea","#6b21a8"], "utility-rail": ["#f59e0b","#92400e"],
+  "private-industrial": ["#b45309","#78350f"],
+  "private-conservation": ["#65a30d","#3f6212"],
+  "private-other": ["#fde047","#854d0e"], "unknown": ["#a1a1aa","#27272a"],
+};
+var OWNERSHIP_LABELS = {
+  "federal-usfs":"Federal — US Forest Service","federal-other":"Federal — other",
+  "state":"State","county-tax-forfeited":"County — tax-forfeited",
+  "county":"County","tribal":"Tribal","municipal":"Municipal / township / school",
+  "utility-rail":"Utility / railroad","private-industrial":"Private — industrial timber",
+  "private-conservation":"Private — conservation","private-other":"Private — other",
+  "unknown":"Unknown (unsurveyed / no county record)",
+};
+function ownershipStyle(f){
+  var c=OWNERSHIP_STYLES[f.properties.ownership_class]||OWNERSHIP_STYLES.unknown;
+  var crossed=f.properties.status==="crossed"||f.properties.trail_miles>0;
   if (currentBand < 3) {
-    /* Faint at any zoom (Paul, Nov 19, 2026): thin outline, light
-       wash. Full style at Z3+. */
-    return {
-      color: "#0891b2",
-      weight: 1,
-      opacity: 0.4,
-      dashArray: crossed ? null : "3 3",
-      fillColor: "#22d3ee",
-      fillOpacity: 0.05,
-    };
+    /* Faint below Z3, same band gate as the old parcels layer
+       (Paul, Nov 19, 2026): a checked box still shows something
+       at corridor scale. */
+    return crossed?{color:c[1],weight:1.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.35}
+      :{color:c[1],weight:0.5,fillColor:c[0],fillOpacity:0.22};
   }
-  return {
-    color: "#0891b2",
-    weight: 2,
-    dashArray: crossed ? null : "3 3",
-    fillColor: "#22d3ee",
-    fillOpacity: 0.10,
-  };
+  return crossed?{color:c[1],weight:2.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.85}
+    :{color:c[1],weight:0.5,fillColor:c[0],fillOpacity:0.55};
+}
+function ownershipPopup(f){
+  var p=f.properties;
+  var status = p.status==="crossed" ? "Trail crosses parcel — agreement unknown"
+    : p.status==="adjoining" ? "Adjoining parcel (one ring from a crossed parcel)"
+    : "In Arrowhead reroute polygon";
+  return popKicker("Parcel ownership")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
+    ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
+    ["Owner",p.owner],["Owner address",p.owner_address],
+    ["County",p.county],["Acres",p.acres],
+    ["Trail miles on parcel",p.trail_miles],
+    ["Status",status],
+    ["Source","MnGeo parcel compilation / Hubbard County — public record"],
+  ]) + popDataLink("parcels-ownership");
 }
 
 /* Government-owned lands (Paul, Nov 18, 2026): ownership-class
@@ -1942,7 +2230,7 @@ function parcelStyle(f) {
    tax-forfeit county land gets a dashed outline (county forest,
    loggable). Hidden below band 3 like parcels. Colors are a first
    cut (Paul: display adjustable later) — chosen clear of parcels
-   cyan, timber lime, the reroute blue wash and the reservation
+   cyan, timber reds, the reroute blue wash and the reservation
    violet. */
 var GOV_OWNED_STYLES = {
   "Federal":    { fill: "#1d4ed8", border: "#1e3a8a" },
@@ -2339,11 +2627,21 @@ document.addEventListener("click", function (e) {
   var origLabel = t.textContent;
   t.textContent = "Saving…";
   setMsg("", false);
+  var editorKey = itmEditorKey(false);
+  if (!editorKey) {
+    t.disabled = false;
+    t.textContent = origLabel;
+    setMsg("Saving needs your chapter editor key.", true);
+    return;
+  }
   fetch(ITM_SAVE_URL + "/classify", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json",
+               "X-ITM-Editor-Key": editorKey },
     body: JSON.stringify(body),
   }).then(function (res) {
+    if (res.status === 401) itmEditorKey(true); /* wrong or revoked key:
+      forget it so the next Save asks again */
     return res.json().then(function (data) {
       return { status: res.status, data: data };
     });
@@ -2414,126 +2712,6 @@ function trailPopup(f) {
   ]) + popDataLink("nct-all-minnesota");
 }
 
-/* Parcel land-class labels (Paul, Nov 17, 2026 — the county
-   assessor's raw codes are obtuse, so the popup shows plain
-   English with the county's own code in parentheses). PILT =
-   payment in lieu of taxes. DNR = Minnesota Department of
-   Natural Resources. ConCon = consolidated conservation area.
-   Only the wording is translated; the code stays visible so
-   nothing is lost. Unmapped codes show as-is. */
-var PARCEL_LAND_CLASS_LABELS = {
-  "Co Admin-TaxForf": "County-administered tax-forfeited land",
-  "983 Co Admin-TaxForf": "County-administered tax-forfeited land",
-  "5E STATE ACQUIRED - PILT": "State-acquired land, payment in lieu of taxes (PILT)",
-  "5E COUNTY ADMINISTERED - PILT": "County-administered land, payment in lieu of taxes (PILT)",
-  "Tax Forfeited County Administered/PILT": "County-administered tax-forfeited land (PILT)",
-  "5E STATE ADMINISTERED - PILT": "State-administered land, payment in lieu of taxes (PILT)",
-  "Non-Comm Seasonal Residential Recreational": "Non-commercial seasonal residential / recreational",
-  "30% DNR-RentPmt": "DNR rent-payment land, 30%",
-  "Srr": "Seasonal residential / recreational",
-  "125 Srr": "Seasonal residential / recreational",
-  "ForestParkRefuge": "Forest, park or refuge land",
-  "941 ForestParkRefuge": "Forest, park or refuge land",
-  "Res 1 Unit": "Residential, 1 unit",
-  "100 Res 1 Unit": "Residential, 1 unit",
-  "4C12 SEASONAL RESIDENTIAL RECREATION": "Seasonal residential / recreational (class 4c12)",
-  "1A/1B/4BB RESIDENTIAL SINGLE UNIT": "Residential single unit (classes 1a / 1b / 4bb)",
-  "State Admin Lands Outside ConCon Area/PILT": "State-administered land outside a consolidated conservation area (PILT)",
-  "State Acq Lands Outside ConCon Area/PILT": "State-acquired land outside a consolidated conservation area (PILT)",
-  "982 State Admin-DNR": "State-administered land (DNR)",
-  "942 Indian Resrv": "Indian reservation land",
-  "211 Rural Vacant Land": "Rural vacant land",
-  "2B/1B RURAL VACANT LAND": "Rural vacant land (classes 2b / 1b)",
-  "981 State Acquired": "State-acquired land",
-  "Ag Non-Productive Contiguous": "Agricultural, non-productive, contiguous",
-  "State Trust Lands in ConCon Area/PILT": "State trust land in a consolidated conservation area (PILT)",
-  "5E COUNTY-PUBLIC SERVICE-OTHER": "County public-service land, other",
-  "Non-Homestead Qualifying Single Res Unit": "Non-homestead qualifying single residential unit",
-  "InLieuTx Co D 8": "In lieu of taxes, county ditch 8",
-  "5E FORESTS,PARKS,WILDLIFE REFUGES": "Forests, parks and wildlife refuges",
-  /* Numeric assessor class codes (Nov 18, 2026 — Arrowhead parcels):
-     Itasca County's compiled records carry the bare numeric code
-     in useclass1, not the descriptive string the other counties
-     carry. Definitions are the Minnesota assessor class-code
-     system, from St. Louis County's published ClassCodeLegend
-     (the same statewide codes; Itasca's 33 codes are all listed
-     there). The label function appends "(county code: N)". */
-  "105": "Agricultural, non-contiguous",
-  "111": "Rural vacant land",
-  "112": "Managed forest land",
-  "151": "Non-commercial seasonal residential / recreational",
-  "200": "Residential, 2–3 units",
-  "201": "Residential, 1 unit",
-  "203": "Residential, 1–3 units (previously seasonal residential recreational)",
-  "204": "Non-homestead qualifying single residential unit",
-  "205": "Apartment (4 or more units)",
-  "211": "Unimproved residential land",
-  "215": "Manufactured home park",
-  "233": "Commercial (preferred)",
-  "234": "Industrial (preferred)",
-  "240": "Utility / pipeline land (non-preferred, county-assessed)",
-  "243": "Commercial (non-preferred)",
-  "244": "Industrial (non-preferred)",
-  "324": "Qualifying low-income rental housing, 4+ units",
-  "501": "Railroad",
-  "505": "Street or roadway",
-  "560": "Housing redevelopment authority property",
-  "650": "State-acquired land outside a consolidated conservation area (PILT)",
-  "660": "State-administered land outside a consolidated conservation area (PILT)",
-  "670": "Tax-forfeited land, county-administered (PILT)",
-  "671": "Tax-forfeited platted city lots (non-PILT)",
-  "710": "Public K–12 school",
-  "715": "Public hospital",
-  "720": "Public college",
-  "730": "Charitable institution",
-  "736": "Agricultural historical society",
-  "770": "County public service enterprise",
-  "771": "County public property, all other",
-  "775": "Municipal public service enterprise",
-  "776": "Municipal property, all other",
-};
-function parcelLandClassLabel(raw) {
-  if (raw == null) return null;
-  if (raw === "None") return "No classification listed";
-  var label = PARCEL_LAND_CLASS_LABELS[raw];
-  if (!label) return raw;
-  return label + " (county code: " + raw + ")";
-}
-
-function parcelPopup(f) {
-  var p = f.properties;
-  return popKicker("Parcel") + "<h3>Parcel " + (esc(p.parcel_id) || "—") + "</h3>" + kvTable([
-    ["County", p.county],
-    ["Land class", parcelLandClassLabel(p.land_class)],
-    ["Acres", p.acres],
-    ["Owner", p.owner],
-    ["Source", "County parcel records — public record"],
-  ]) + popDataLink("parcels");
-}
-
-/* Driftless parcels (Paul, Nov 16, 2026): Iowa County (WI)
-   parcels within a half mile of the built Driftless Trail,
-   from the Wisconsin Statewide Parcel Map Database V12 (2026).
-   Same fence as the Minnesota parcels — published county
-   records only; the service's value/tax fields and the
-   owner's mailing address are never pulled. The buffer crosses
-   the Wisconsin River county line, so a few parcels are Sauk
-   County; the popup names the parcel's own county. */
-function driftlessParcelPopup(f) {
-  var p = f.properties;
-  var owner = [p.OWNERNME1, p.OWNERNME2].filter(function (x) {
-    return x;
-  }).join(" / ");
-  return popKicker("Parcel — Driftless") + "<h3>Parcel " + (esc(p.PARCELID) || "—") + "</h3>" + kvTable([
-    ["County", p.county],
-    ["Acres", p.GISACRES],
-    ["Owner", owner || null],
-    ["Site address", p.SITEADRESS],
-    ["Parcel ID", p.TAXPARCELID],
-    ["Source", "Wisconsin Statewide Parcel Map Database V12 " +
-      "(2026) — public record"],
-  ]) + popDataLink("parcels-driftless");
-}
 
 /* Leech Lake Reservation: name the nation and the source, give the
    trail fact that makes the layer worth switching on, and carry
@@ -2641,6 +2819,16 @@ var SRC_CHIPPEWA_PLAN = "https://apps.fs.usda.gov/arcx/rest/services/" +
    exposed by the service. */
 var SRC_NWI = "https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/" +
   "rest/services/USA_Wetlands/FeatureServer/0";
+/* Wildfire real-time feeds (Paul, Nov 28, 2026): NIFC WFIGS
+   current perimeters + incident points (IRWIN, public ArcGIS
+   REST, no key) and NASA GIBS thermal-anomaly WMS tiles
+   (VIIRS NOAA-20 + MODIS Combined, no key). Verified live
+   Nov 28, 2026 — see docs/fire-layers-2026-11-28.md. */
+var SRC_WFIGS_PERIM = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0";
+var SRC_WFIGS_INC = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0";
+var SRC_GIBS = "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi";
 function popSourceLine(url, label) {
   return "<p class='pop-source'>Source: <a href='" + url +
     "' target='_blank' rel='noopener'>" + esc(label) + "</a></p>";
@@ -2672,43 +2860,40 @@ function logFimPopup(f) {
    splits the one file into two toggles on that property.
    The planned set is the watch list: flag a cut that would
    reach the trail. Renamed Nov 18, 2026 (Paul): "Planned
-   harvests" → "Examined for future sale" — 1,166 of the 1,190
-   planned features are DNR stand exams, and an exam is not a
+   harvests" → "Examined for future sale" — 2,378 of the 2,407
+   planned features are DNR stand exams (Dec 14, 2026 reroute extension), and an exam is not a
    guaranteed sale. A DNR exam is not a sale — not every
    examined stand becomes one. */
 /* Timber timing fills (Paul, Nov 16, 2026 — "I don't need to
-   separate the colors of the sellers. I just need past/future."):
-   ONE lime for every seller; FILL is the timing. Planned is a
-   solid lime fill (a near-term year >= 2024 fills stronger, the
-   existing recency rule); past is the same lime as a dashed
-   outline with only a faint fill, so timing reads without relying
-   on color. Exception (Nov 18, 2026): the 24 upcoming sales fill
-   red — see TIMBER_SALE_FILL. The seller is named in the popup's first line, not by
-   color.
-   Lime, not amber (Paul, Nov 16, 2026 — "the future cuts and
-   the trail are nearly the same color"): the trail's adopted
-   stretches are amber #e08214, nearly identical to the old
-   timber amber #d97706, and the near-Border-Route trail is
-   #d97706 too. Lime #65a30d is the one open hue on this map —
-   clear of the trail green #1a9850, the adopted amber, the gap
-   red, the teals, the blues, the purples, and the OHM magenta
-   #c51b8a — and it reads on pale topo and dark satellite alike.
-   The Cass forest-stands olive #6b8e23 is the nearest neighbour
-   (same hue family, but a faint 0.18 wash, off by default). */
-var TIMBER_FILL = "#65a30d", TIMBER_EDGE = "#3f6212";
-/* Identified for sale (Paul, Nov 18, 2026 — "we want to be able
-   to see what has actually been identified for sale or sold"):
-   the 24 planned features that are real upcoming sales, not
-   stand exams — 23 county-sale + 1 USFS EDW, all timing planned.
-   They fill RED so they read at a glance against the lime exams.
-   Red choice: #e11d48 fill / #9f1239 edge. The map already has
-   reds — gap red #d7301f and BRT #b91c1c are LINES, and the
-   forest-health fill is #dc2626 at 0.30 — so #e11d48 was picked
-   as the most distant red that still reads as red: cooler and
-   pinker than the orange-red gap and the #dc2626 forest-health
-   wash, and at 0.55 fill it is stronger than the forest-health
-   0.30. It reads on pale topo and dark satellite alike. */
-var TIMBER_SALE_FILL = "#e11d48", TIMBER_SALE_EDGE = "#9f1239";
+   separate the colors of the sellers. I just need past/future.";
+   recolored Dec 14, 2026, Paul — "change these to more red so
+   they stand out over Matt's maps"): ONE red family for every
+   seller; DEPTH of red is the status. Examined for future sale
+   is a bright red fill (a near-term year >= 2024 fills stronger,
+   the existing recency rule); identified for sale is a deeper
+   red at higher opacity with a heavier near-black-red edge;
+   inside the Arrowhead reroute corridor is the darkest solid
+   red; past is the bright red as a dashed outline with only a
+   faint fill, so past still reads as past. The seller is named
+   in the popup's first line, not by color.
+   History: the fills were lime #65a30d (Nov 16, 2026, chosen
+   clear of the trail amber/green) with only the identified
+   sales red #e11d48 (Nov 18). Paul asked Dec 14 for the whole
+   watch list to read red and stand out over the base maps, so
+   the lime is gone; status now reads by red depth + opacity +
+   edge weight instead of hue. */
+var TIMBER_FILL = "#f59e0b", TIMBER_EDGE = "#92400e"; /* assessed */
+var TIMBER_PAST_FILL = "#6b7280", TIMBER_PAST_EDGE = "#374151"; /* auctioned */
+/* Identified for sale (Paul, Nov 18, 2026): the 29 planned
+   features that are real upcoming sales, not stand exams —
+   25 county-sale + 4 USFS EDW, all timing planned
+   (Dec 14, 2026 reroute extension). Deeper red
+   than the examined bright red, at 0.85 opacity with a heavier
+   edge, so they still read first. */
+var TIMBER_SALE_FILL = "#dc2626", TIMBER_SALE_EDGE = "#450a0a"; /* to be auctioned */
+/* Arrowhead reroute corridor (Paul, Nov 19, 2026): darkest
+   solid red, everything in the polygon, past and examined. */
+var TIMBER_CORRIDOR_FILL = "#7f1d1d";
 /* Seller label for the popup title: counties and the DNR come
    straight off manager; USFS splits by forest — Chippewa vs
    Superior are different sellers on this map. Name only, no
@@ -2729,36 +2914,49 @@ function timberIsUpcomingSale(p) {
   return p.timing === "planned" &&
     (p.program === "county-sale" || p.program === "usfs-edw-sale");
 }
-/* One style for both statewide toggles: lime throughout, the
-   timing picks the fill — except the 24 upcoming sales, which
-   fill red (see TIMBER_SALE_FILL above), and except any feature
-   inside the Arrowhead reroute corridor polygon, which fills
-   SOLID red (Paul, Nov 19, 2026 — past AND examined-for-future,
-   everything in the polygon, for the Arrowhead demo). The
-   corridor rule keys off the `in_reroute_polygon` property set
-   by scripts/add_timber_reroute_flag.py; it beats the timing
-   rules, so a past sale in the polygon is solid red too. Three
-   states read distinctly outside the polygon: solid lime =
-   examined for future sale, solid red = identified for sale,
-   dashed lime outline = past / sold. */
+/* One style for both statewide toggles: red throughout, the
+   status picks the depth — bright red examined, deeper red
+   identified for sale, darkest solid red inside the Arrowhead
+   reroute corridor polygon (Paul, Nov 19, 2026 — past AND
+   examined-for-future, everything in the polygon), dashed
+   faint red outline past. The corridor rule keys off the
+   `in_reroute_polygon` property set by
+   scripts/add_timber_reroute_flag.py; it beats the timing
+   rules, so a past sale in the polygon is darkest red too. */
+/* Outline weight scales with zoom (Paul, Dec 14, 2026): Leaflet
+   weights are screen pixels, so a fixed 1.75 stays thick zoomed
+   out and swallows small polygons. Step down as zoom drops. */
+function timberWeight() {
+  var z = map.getZoom();
+  if (z >= 13) return 1.75;
+  if (z >= 11) return 1.25;
+  if (z >= 9) return 0.75;
+  return 0.5;
+}
 function timberStyle(f) {
+  /* Three statuses, three unmistakable treatments (Paul, Dec 14,
+     2026): TO BE AUCTIONED = solid red; ASSESSED for future
+     sale = solid amber; AUCTIONED (past) = dashed gray outline,
+     faint gray fill. Arrowhead reroute corridor no longer
+     overrides fill (that hid status); corridor features get a
+     thick black edge instead. */
   var p = f.properties || {};
-  if (p.in_reroute_polygon) {
-    return { color: TIMBER_SALE_EDGE, weight: 2.5,
-      fillColor: TIMBER_SALE_FILL, fillOpacity: 1 };
-  }
+  var corridor = !!p.in_reroute_polygon;
+  var base;
   if (timberIsUpcomingSale(p)) {
-    return { color: TIMBER_SALE_EDGE, weight: 2.5,
-      fillColor: TIMBER_SALE_FILL, fillOpacity: 0.55 };
-  }
-  if (p.timing === "planned") {
+    base = { color: TIMBER_SALE_EDGE, weight: timberWeight(),
+      fillColor: TIMBER_SALE_FILL, fillOpacity: 0.85 };
+  } else if (p.timing === "planned") {
     var y = p.year;
-    var op = (typeof y === "number" && y >= 2024) ? 0.5 : 0.32;
-    return { color: TIMBER_EDGE, weight: 2,
+    var op = (typeof y === "number" && y >= 2024) ? 0.60 : 0.45;
+    base = { color: TIMBER_EDGE, weight: timberWeight(),
       fillColor: TIMBER_FILL, fillOpacity: op };
+  } else {
+    base = { color: TIMBER_PAST_EDGE, weight: timberWeight(), dashArray: "5 4",
+      fillColor: TIMBER_PAST_FILL, fillOpacity: 0.15 };
   }
-  return { color: TIMBER_EDGE, weight: 1.5, dashArray: "5 4",
-    fillColor: TIMBER_FILL, fillOpacity: 0.10 };
+  if (corridor) { base.color = "#111827"; } /* same weight: colour, not thickness, marks corridor (Paul, Dec 14) */
+  return base;
 }
 var STATEWIDE_PROGRAM_LABELS = {
   "dnr-stand-exam-10yr": "DNR 10-year stand exam",
@@ -2909,6 +3107,37 @@ function logStatewidePopup(f) {
       "Clearwater County Forestry — PreRX Appraisals, layer 0");
   }
   out += popDataLink("timber-statewide");
+  return out;
+}
+/* Announced January 2027 tracts (Paul, Dec 14, 2026): Hubbard
+   County Jan 4 + DNR Bemidji Jan 13 tracts mapped from appraisal
+   legal descriptions (BLM cadNSDI aliquot parts). Polygon is the
+   legal-description unit; the cutting boundary is smaller. */
+function logJan27Popup(f) {
+  var p = f.properties;
+  var rows = [
+    ["Seller", p.seller],
+    ["Auction", p.auction_date],
+    ["Tract / appraisal", p.tract + " / " + p.appraisal],
+    ["Sale acres (cut)", p.sale_acres],
+    ["Cords", p.cords],
+    ["Appraised value", p.appraised_value != null ?
+      "$" + Number(p.appraised_value).toLocaleString("en-US",
+        {minimumFractionDigits: 2}) : null],
+    ["Legal description", p.legal],
+    ["Trail", p.trail_relation + (p.trail_chapter ?
+      " (" + p.trail_chapter + " chapter)" : "")],
+    ["Note", p.note || null],
+  ];
+  var out = popKicker("Announced timber sale — January 2027") +
+    "<h3>" + esc(p.seller + " — tract " + p.tract) + "</h3>" +
+    kvTable(rows) +
+    "<p class='pop-note'>Polygon is the PLSS legal-description " +
+    "unit named in the appraisal (BLM cadNSDI aliquot parts), " +
+    "not the cutting boundary — sale acres are the cut. " +
+    "Announced for auction, not yet sold.</p>" +
+    "<p class='pop-source'><a href='" + esc(p.source_url) +
+    "' target='_blank' rel='noopener'>Source appraisal</a></p>";
   return out;
 }
 /* NWI wetlands, classified for trail routing (Paul, Nov 18, 2026 —
@@ -3408,6 +3637,23 @@ function fmtPhotoDate(dt) {
    GITHUB_TOKEN secret on the Worker that morning — the Save button
    is live from this commit. */
 var ITM_SAVE_URL = "https://itm-save.pauljmorin.workers.dev";
+
+/* Chapter editor key (roadmap Dec 19, 2026): the save Worker refuses
+   writes without one. Asked once, then kept in this browser only.
+   itmEditorKey(true) forgets the stored key (after a 401). */
+function itmEditorKey(forget) {
+  var k = null;
+  try {
+    if (forget) { localStorage.removeItem("itmEditorKey"); return null; }
+    k = localStorage.getItem("itmEditorKey");
+  } catch (e) { /* storage blocked: ask every time */ }
+  if (!k) {
+    k = window.prompt("Chapter editor key (from the map coordinator):");
+    k = k ? k.trim() : null;
+    if (k) { try { localStorage.setItem("itmEditorKey", k); } catch (e) {} }
+  }
+  return k;
+}
 
 /* Full-size photo URL (Paul, Nov 13, 2026): the lightbox opens the
    largest image we hold. When a photo carries a Drive file ID the
@@ -6518,6 +6764,210 @@ function cleanShoulderNote(note) {
   return out || null;
 }
 
+/* ------------------------------------------------- wildfire feeds
+   Real-time feeds (Paul, Nov 28, 2026): NIFC WFIGS current
+   perimeters + incident points, and NASA thermal-anomaly
+   hotspots (VIIRS + MODIS). They live under "The land" in a
+   "Real-time feeds" subgroup — live data, not basemaps — off
+   by default, lazy (nothing fetches until the box is first
+   checked), re-fetched every time the incidents box is
+   checked. Verified live Nov 28, 2026; the full record is
+   docs/fire-layers-2026-11-28.md. */
+/* FIRMS MAP_KEY (free, https://firms.modaps.eosdis.nasa.gov/
+   mapserver/wms-info/#firms-mapkey): leave empty — DO NOT
+   register an Earthdata account for Paul; that is his hand
+   when he wants it. Empty serves the hotspot toggles from
+   NASA GIBS (no key, latest day); set, they serve FIRMS WMS
+   (fires_viirs_24 / fires_modis_24, live 24-hour). The FIRMS
+   path is untested — no key on file. */
+var FIRMS_MAP_KEY = "";
+/* Corridor bbox for the WFIGS clip (lon/lat): the chapter
+   corridor envelope per data-sources.html (lon -95.6 to -93.9,
+   lat 46.9 to 47.4) plus ~0.3° margin. */
+var FIRE_BBOX = { xmin: -95.9, ymin: 46.7, xmax: -93.9, ymax: 47.5 };
+var WFIGS_PERIM_URL = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0";
+var WFIGS_INC_URL = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/" +
+  "arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0";
+var GIBS_WMS_URL = "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi";
+/* VIIRS is NOAA-20, NOT Suomi NPP: SNPP's GIBS feed ends
+   2026-11-02 (measured Nov 28, 2026 — TIME probes after
+   Nov 2 fail server-side); NOAA-20/21 are current to today.
+   MODIS Combined is Terra + Aqua in one layer. */
+var GIBS_VIIRS_LAYER = "VIIRS_NOAA20_Thermal_Anomalies_375m_All";
+var GIBS_MODIS_LAYER = "MODIS_Combined_Thermal_Anomalies_All";
+/* WFIGS refresh state, read by showImageryDate: count of
+   incidents in the corridor and when they were fetched. */
+var fireCount = null, fireAsOfMs = null, fireFetchSeq = 0;
+function fireTypeLabel(cat) {
+  if (cat === "WF") return "Wildfire";
+  if (cat === "RX") return "Prescribed fire";
+  return cat || null;
+}
+function firePerimPopup(f) {
+  var p = f.properties || {};
+  return popKicker("Wildfire incident") + "<h3>" +
+    esc(p.poly_IncidentName || "Unnamed fire") + "</h3>" + kvTable([
+    ["Type", fireTypeLabel(p.attr_IncidentTypeCategory)],
+    ["Acres", p.poly_GISAcres != null ?
+      Math.round(p.poly_GISAcres).toLocaleString("en-US") : null],
+    ["Contained", p.attr_PercentContained != null ?
+      p.attr_PercentContained + "%" : null],
+    ["Discovered", p.attr_FireDiscoveryDateTime ?
+      s2DateLabel(p.attr_FireDiscoveryDateTime) : null],
+    ["Perimeter current as of", p.poly_DateCurrent ?
+      s2DateLabel(p.poly_DateCurrent) : null],
+    ["County", p.attr_POOCounty ?
+      p.attr_POOCounty + ", " + (p.attr_POOState || "") : null],
+  ]) + "<p class='pop-note'>Perimeter is the best available " +
+    "outline, not a survey — not every fire has one.</p>" +
+    popSourceLine(SRC_WFIGS_PERIM,
+      "NIFC WFIGS — Current Interagency Perimeters") +
+    popDataLink("wildfire");
+}
+function fireIncidentPopup(f) {
+  var p = f.properties || {};
+  return popKicker("Wildfire incident") + "<h3>" +
+    esc(p.IncidentName || "Unnamed fire") + "</h3>" + kvTable([
+    ["Type", fireTypeLabel(p.IncidentTypeCategory)],
+    ["Size", p.IncidentSize != null ?
+      Math.round(p.IncidentSize).toLocaleString("en-US") + " acres" : null],
+    ["Contained", p.PercentContained != null ?
+      p.PercentContained + "%" : null],
+    ["Discovered", p.FireDiscoveryDateTime ?
+      s2DateLabel(p.FireDiscoveryDateTime) : null],
+    ["County", p.POOCounty ?
+      p.POOCounty + ", " + (p.POOState || "") : null],
+  ]) + "<p class='pop-note'>No perimeter published for this " +
+    "incident yet — the point is its reported location.</p>" +
+    popSourceLine(SRC_WFIGS_INC,
+      "NIFC WFIGS — Current Incident Locations") +
+    popDataLink("wildfire");
+}
+/* Re-fetch the WFIGS feed into the incidents layer group.
+   Called on every toggle-on (see ensureLayer's refresh hook),
+   so the map never serves a stale first fetch. Points are
+   only the incidents with no perimeter (matched on the IRWIN
+   id), so a fire never draws twice. A superseded fetch — the
+   box toggled twice fast — drops its result, it never
+   overwrites the newer one. */
+function refreshFireIncidents(def) {
+  var seq = ++fireFetchSeq;
+  fireCount = null; fireAsOfMs = null;
+  if (def.errEl) def.errEl.hidden = true;
+  setStatus("Loading Wildfire incidents…");
+  showImageryDate();
+  var geo = encodeURIComponent(JSON.stringify({
+    xmin: FIRE_BBOX.xmin, ymin: FIRE_BBOX.ymin,
+    xmax: FIRE_BBOX.xmax, ymax: FIRE_BBOX.ymax,
+    spatialReference: { wkid: 4326 } }));
+  var common = "&geometry=" + geo +
+    "&geometryType=esriGeometryEnvelope" +
+    "&spatialRel=esriSpatialRelIntersects&f=geojson";
+  var perimQ = WFIGS_PERIM_URL + "/query?where=1%3D1" + common +
+    "&outFields=" + encodeURIComponent("poly_IncidentName," +
+    "poly_GISAcres,poly_DateCurrent,attr_PercentContained," +
+    "attr_FireDiscoveryDateTime,attr_IncidentTypeCategory," +
+    "attr_POOState,attr_POOCounty,poly_IRWINID");
+  var incQ = WFIGS_INC_URL + "/query?where=1%3D1" + common +
+    "&outFields=" + encodeURIComponent("IncidentName," +
+    "IncidentSize,PercentContained,FireDiscoveryDateTime," +
+    "IncidentTypeCategory,POOState,POOCounty,IrwinID");
+  Promise.all([
+    fetch(perimQ).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }),
+    fetch(incQ).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }),
+  ]).then(function (res) {
+    if (seq !== fireFetchSeq) return;
+    var perims = res[0] || {}, incs = res[1] || {};
+    var seen = {};
+    (perims.features || []).forEach(function (f) {
+      var id = (f.properties || {}).poly_IRWINID;
+      if (id) seen[id] = true;
+    });
+    var points = (incs.features || []).filter(function (f) {
+      var id = (f.properties || {}).IrwinID;
+      return !id || !seen[id];
+    });
+    var group = def.layer;
+    group.clearLayers();
+    var n = 0;
+    if ((perims.features || []).length) {
+      group.addLayer(L.geoJSON(perims, {
+        renderer: canvasFor(),
+        style: {
+          color: "#dc2626", weight: 2,
+          fillColor: "#dc2626", fillOpacity: 0.15,
+        },
+        onEachFeature: function (f, l) {
+          bindPop(l, firePerimPopup(f));
+        },
+      }));
+      n += perims.features.length;
+    }
+    if (points.length) {
+      group.addLayer(L.geoJSON(
+        { type: "FeatureCollection", features: points }, {
+          renderer: canvasFor(),
+          pointToLayer: function (f, ll) {
+            return L.circleMarker(ll, {
+              radius: 6, color: "#ffffff", weight: 1.5,
+              fillColor: "#dc2626", fillOpacity: 0.9,
+            });
+          },
+          onEachFeature: function (f, l) {
+            bindPop(l, fireIncidentPopup(f));
+          },
+        }));
+      n += points.length;
+    }
+    fireCount = n; fireAsOfMs = Date.now();
+    setStatus("");
+    showImageryDate();
+  }).catch(function (err) {
+    if (seq !== fireFetchSeq) return;
+    setStatus("");
+    if (def.errEl) {
+      def.errEl.textContent = "Could not load Wildfire " +
+        "incidents (" + err.message + ").";
+      def.errEl.hidden = false;
+    }
+    if (def.box) def.box.checked = false;
+    if (def.layer) map.removeLayer(def.layer);
+    showImageryDate();
+  });
+}
+/* Hotspot tile layer: FIRMS WMS when a key is set, else GIBS
+   WMS (latest day, no key). zIndex 500 inside the tile pane
+   keeps the dots above any basemap, whichever base is chosen. */
+function hotspotLayer(sensor) {
+  if (FIRMS_MAP_KEY) {
+    return L.tileLayer.wms(
+      "https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/" +
+      FIRMS_MAP_KEY + "/", {
+        layers: sensor === "viirs" ? "fires_viirs_24" : "fires_modis_24",
+        format: "image/png", transparent: true, opacity: 0.9,
+        attribution: "NASA FIRMS", zIndex: 500,
+      });
+  }
+  return L.tileLayer.wms(GIBS_WMS_URL, {
+    layers: sensor === "viirs" ? GIBS_VIIRS_LAYER : GIBS_MODIS_LAYER,
+    styles: "size5", format: "image/png", transparent: true,
+    opacity: 0.9, attribution: "NASA GIBS", zIndex: 500,
+  });
+}
+/* Hotspot refresh on toggle-on: fresh tiles (no stale cache)
+   and the corner chip re-read. */
+function refreshHotspot(def) {
+  if (def.layer && def.layer.redraw) def.layer.redraw();
+  showImageryDate();
+}
+
 var LAYERS = [
   {
     /* NCT — all Minnesota (Paul, Nov 13, 2026 — "get the trail in
@@ -6931,7 +7381,12 @@ var LAYERS = [
     id: "snow", label: "Snowmobile trails",
     title: "Minnesota DNR snowmobile trails — 191 systems, " +
       "23,151 GIS miles, full state",
-    file: "data/motorized-snow.geojson",
+    /* Chunks 1–2 of the snowmobile file (Nov 28, 2026): the single
+       36 MB file exceeds Cloudflare's 25 MB direct-upload limit,
+       so the preview fell back to index.html for it. The two
+       chunks merge into one FeatureCollection before build. */
+    files: ["data/motorized-snow-1.geojson",
+            "data/motorized-snow-2.geojson"],
     onByDefault: false, group: "Other trails",
     swatch: { kind: "line", color: "#67a9cf" },
     build: function (gj) {
@@ -7208,6 +7663,7 @@ var LAYERS = [
          shouting over the section names. */
       var items = [];
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         if (f.properties.chapter_end || !f.properties.tick) return;
         var t = f.properties.tick;
         var casing = L.polyline([], { renderer: canvasFor(),
@@ -7248,6 +7704,7 @@ var LAYERS = [
       chainageGroupRef = group;
       chainageItems = [];
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var c = f.geometry.coordinates;
         var ll = L.latLng(c[1], c[0]);
         var ten = !!f.properties.every10;
@@ -7362,6 +7819,7 @@ var LAYERS = [
       var labelGroup = L.layerGroup();
       gapLabelGroupRef = labelGroup;
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var parts = featureLatLngs(f);
         if (!parts.length) return;
         var center = L.latLngBounds(parts[0]).getCenter();
@@ -7441,113 +7899,46 @@ var LAYERS = [
     },
   },
   {
-    /* Parcels re-enabled Nov 10, 2026 (evening, Paul): the layer
-       is back in the panel, OFF by default, and LAZY — nothing
-       fetches data/parcels.geojson until the box is first checked
-       (ensureLayer is only called from the toggle handler or a
-       #layers=parcels hash, never at startup). */
-    id: "parcels", label: "Parcels",
-    file: "data/parcels.geojson", onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      var layer = L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) { bindPop(l, parcelPopup(f)); },
-      });
-      parcelsLayerRef = layer;
-      return layer;
-    },
-  },
-  {
-    /* Parcels — Driftless area (Paul, Nov 16, 2026): Iowa
-       County (WI) parcels within a half mile of the built
-       Driftless Trail, pulled by scripts/pull-driftless-
-       parcels.py from the Wisconsin Statewide Parcel Map
-       Database V12 (2026) — 261 parcels (253 Iowa County,
-       8 Sauk County; the half-mile buffer crosses the
-       Wisconsin River county line). Same fence as the
-       Minnesota parcels: published county records only —
-       owner name, parcel id, acres and site address as
-       published; the value/tax fields and the owner's mailing
-       address are never pulled. No planned-corridor parcels:
-       the planned route has no published geometry, so no
-       planned corridor is definable. OFF by default and LAZY.
-       The parcels all render as the corridor-ring style
-       (parcelStyle's "adjoining" treatment — none is tagged
-       "crossed"). */
-    id: "parcels-driftless", label: "Parcels — Driftless area (Iowa Co., WI)",
-    file: "data/parcels-driftless.geojson",
+    /* Parcels — ownership (Paul, Dec 25, 2026): ONE statewide
+       layer replacing Parcels / Driftless / Arrowhead /
+       Arrowhead ownership / Star of the North. Crossed +
+       adjoining parcels along the whole Minnesota NCT, plus
+       the full Arrowhead reroute polygon set, colored by
+       ownership class (scripts/
+       build_parcels_ownership_statewide.py). OFF by default
+       and LAZY — nothing fetches until first checked. */
+    id: "parcels-ownership",
+    label: "Parcels — ownership",
+    title: "Crossed + adjoining parcels statewide and the Arrowhead reroute polygon, by ownership class; dashed = trail crosses, agreement unknown; owner name/address published (Nov 10 ruling)",
+    file: "data/parcels-ownership.geojson",
     onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
+    swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
     build: function (gj) {
-      return L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) {
-          bindPop(l, driftlessParcelPopup(f));
-        },
+      var polys = L.geoJSON(gj, { renderer: canvasFor(), style: ownershipStyle,
+        onEachFeature: function (f, l) { bindPop(l, ownershipPopup(f)); } });
+      ownershipLayerRef = polys;
+      /* At corridor zoom most crossed parcels are a few pixels;
+         a class-colored centroid dot (bbox centre) keeps the
+         classification readable until zoom 11, where the parcel
+         polygons themselves carry it. */
+      var dots = L.layerGroup();
+      gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
+        var b = L.geoJSON(f).getBounds(), c = OWNERSHIP_STYLES[
+          f.properties.ownership_class] || OWNERSHIP_STYLES.unknown;
+        var m = L.circleMarker(b.getCenter(), { renderer: canvasFor(),
+          radius: 6, color: c[1], weight: 1.5, fillColor: c[0],
+          fillOpacity: 0.95 });
+        bindPop(m, ownershipPopup(f));
+        dots.addLayer(m);
       });
-    },
-  },
-  {
-    /* Parcels — Arrowhead (Paul, Nov 19, 2026): the whole-
-       polygon set — every compiled parcel intersecting the
-       2004 corridor polygon (44,708 working, 44,649 published
-       after simplification), pulled by
-       scripts/pull_parcels_arrowhead_polygon.py from the same
-       MnGeo compilation as the chapter parcels (Itasca, St.
-       Louis, Lake, Aitkin and Cass Counties, all opt-in; Cook
-       County is not crossed by the corridor). Same fence as the
-       chapter parcels: published county records only, owner
-       name + mailing address as published (chapter ruling Nov
-       10, 2026), taxpayer fields never carried. The reroute
-       polygon contains ALL parcels shown. OFF by
-       default and LAZY like parcels. */
-    id: "parcels-arrowhead", label: "Parcels — Arrowhead",
-    title: "Parcels in the Arrowhead reroute corridor (whole polygon)",
-    file: "data/parcels-arrowhead.geojson",
-    onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      return L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) { bindPop(l, parcelPopup(f)); },
-      });
-    },
-  },
-  {
-    /* Parcels — Star of the North (Paul, Nov 18, 2026):
-       parcels along the Star of the North chapter's trail
-       (MN-84 to MN-6 NE of Remer), same treatment as the
-       Arrowhead corridor parcels: the parcels the foot trail
-       crosses (36), plus the adjoining ring one parcel deep
-       (298), pulled by scripts/pull_parcels_stn.py from the
-       same MnGeo compilation as the chapter parcels (Cass
-       County only — the line crosses no other county; Cass is
-       opt-in). Same fence as the chapter parcels: published
-       county records only, owner name + mailing address as
-       published (chapter ruling Nov 10, 2026), taxpayer fields
-       never carried. There is NO reroute polygon for Star of
-       the North, so the polygon rule does not apply — but the
-       underlying principle does: no parcels are drawn along
-       the 3 on-road connectors (0.74 mi); selection ran on the
-       foot path only (25.93 mi). The 3.87 mi of footpath west
-       of MN-84 is Itasca Moraine's and is already covered by
-       the chapter parcels, so it is not drawn twice here.
-       OFF by default and LAZY like parcels. */
-    id: "parcels-stn", label: "Parcels — Star of the North",
-    title: "Parcels along the Star of the North trail (MN-84 to MN-6, foot trail only)",
-    file: "data/parcels-stn.geojson",
-    onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      return L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) { bindPop(l, parcelPopup(f)); },
-      });
+      ownershipDotsRef = dots;
+      var group = L.layerGroup([polys, dots]);
+      group.bringToFront = function () {
+        polys.bringToFront(); dots.eachLayer(function (l) {
+          if (l.bringToFront) l.bringToFront(); });
+      };
+      return group;
     },
   },
   {
@@ -7621,6 +8012,7 @@ var LAYERS = [
       });
       group.addLayer(poly);
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         if (p.label_lat == null || p.label_lon == null) return;
         group.addLayer(L.marker(
@@ -7680,6 +8072,7 @@ var LAYERS = [
       });
       group.addLayer(poly);
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         if (p.label_lat == null || p.label_lon == null) return;
         group.addLayer(L.marker(
@@ -7695,6 +8088,59 @@ var LAYERS = [
       });
       return group;
     },
+  },
+  {
+    /* Wildfire incidents, live (Paul, Nov 28, 2026 — real-time
+       feeds under "The land"): NIFC WFIGS current perimeters +
+       incident points (IRWIN), clipped to the corridor bbox and
+       re-fetched every time the box is checked — the service
+       refreshes about every 5 minutes. OFF by default and LAZY:
+       nothing fetches until the box is first checked. Points
+       are only the incidents with no perimeter, so a fire never
+       draws twice. Verified live Nov 28, 2026 (28 perimeters /
+       265 incidents nationwide that day; 0 in the corridor —
+       the honest empty state, shown in the corner chip). */
+    id: "fireincidents", label: "Wildfire incidents (live)",
+    title: "Current wildfires and prescribed fires near the trail — NIFC WFIGS (IRWIN), refreshed each time you turn it on. Perimeters don't exist for every fire; points mark the rest.",
+    noFetch: true, onByDefault: false, group: "The land", subgroup: "Real-time feeds",
+    swatch: { kind: "fill", color: "#dc2626", border: "#7f1d1d" },
+    build: function () { return L.layerGroup(); },
+    refresh: refreshFireIncidents,
+    panelExtra: function (label) {
+      var note = document.createElement("div");
+      note.className = "key-note";
+      note.textContent = "Source: NIFC WFIGS via IRWIN — live. " +
+        "Not every fire has a perimeter; points mark the rest.";
+      label.parentNode.insertBefore(note, label.nextSibling);
+    },
+  },
+  {
+    /* Fire hotspots — VIIRS (Paul, Nov 28, 2026): heat
+       detections from the VIIRS satellite (NOAA-20), latest
+       day, via NASA GIBS — no key. A dot is a 375 m pixel
+       with detected heat, not a fire of that size, and heat is
+       not a confirmed fire. Set FIRMS_MAP_KEY (above) to serve
+       live 24-hour FIRMS data instead. */
+    id: "firehotspots-viirs", label: "Fire hotspots — VIIRS (375 m)",
+    title: "Heat detections from VIIRS (NOAA-20), latest day — heat, not confirmed fires. A dot is a 375 m pixel with detected heat, not a fire of that size.",
+    noFetch: true, onByDefault: false, group: "The land", subgroup: "Real-time feeds",
+    swatch: { kind: "pin", color: "#ea580c" },
+    build: function () { return hotspotLayer("viirs"); },
+    refresh: refreshHotspot,
+  },
+  {
+    /* Fire hotspots — MODIS (Paul, Nov 28, 2026): heat
+       detections from MODIS (Terra + Aqua combined), latest
+       day, via NASA GIBS — no key. Coarser than VIIRS (1 km
+       pixels) but the archive runs back to 2000 and Terra/Aqua
+       pass at different times, so it adds coverage. Same
+       FIRMS_MAP_KEY upgrade as VIIRS. */
+    id: "firehotspots-modis", label: "Fire hotspots — MODIS (1 km)",
+    title: "Heat detections from MODIS (Terra + Aqua combined), latest day — heat, not confirmed fires. Each pixel is 1 km: a dot marks heat somewhere in that square, not a 1 km fire.",
+    noFetch: true, onByDefault: false, group: "The land", subgroup: "Real-time feeds",
+    swatch: { kind: "pin", color: "#ea580c" },
+    build: function () { return hotspotLayer("modis"); },
+    refresh: refreshHotspot,
   },
   {
     /* Cass County FIM (forest inventory) stands, current,
@@ -7720,35 +8166,92 @@ var LAYERS = [
     },
   },
   {
+    /* Announced January 2027 sales, mapped tracts (Paul,
+       Dec 14, 2026): 42 tracts — Hubbard County Jan 4 (17) +
+       DNR Bemidji Jan 13 Regular/Intermediate (25) — geocoded
+       from appraisal legal descriptions to BLM cadNSDI PLSS
+       aliquot parts and intersected with the trail
+       (scripts/build_january_2027_tracts.py). Strong red with
+       a dark edge to stand out over the base maps; the one
+       tract whose legal unit crosses the trail (Hubbard H09,
+       Lake George) fills darkest. OFF by default, lazy.
+       Statewide Jan notices (Cloquet/NE/Sandstone) are listed
+       in the announcements panel, not mapped. */
+    id: "logjanuary",
+    label: "To be auctioned — January 2027 tracts",
+    subgroup: "Timber sales",
+    title: "69 announced January 2027 tracts mapped from appraisal legal descriptions (Hubbard County Jan. 4; DNR Bemidji Jan. 13; DNR Central/Northwest sealed-bid Jan. 20-21, notices 4409/4410/4352/4353 — the 2 Pine County tracts of 4410 are unmapped, BLM PLSS gap). Polygon = PLSS legal-description unit, not the cutting boundary. Darkest fill crosses the trail (2 tracts).",
+    file: "data/timber-january-2027.geojson",
+    onByDefault: false, group: "The land",
+    swatch: { kind: "fill", color: "#dc2626", border: "#450a0a" },
+    build: function (gj) {
+      var layer = L.geoJSON(gj, {
+        renderer: canvasFor(),
+        style: function (f) {
+          var cross = (f.properties || {}).crosses_trail;
+          return { color: "#450a0a", weight: timberWeight(),
+            fillColor: cross ? "#7f1d1d" : "#dc2626",
+            fillOpacity: cross ? 0.85 : 0.55 };
+        },
+        onEachFeature: function (f, l) {
+          bindPop(l, logJan27Popup(f));
+        },
+      });
+      layer._timberStyleFn = layer.options.style;
+      timberLayerRefs.push(layer);
+      return layer;
+    },
+    panelExtra: function (label) {
+      var key = document.createElement("div");
+      key.className = "tog-timber-key";
+      key.innerHTML =
+        "<div class='tog-timber-key-row'>" +
+        "<span class='tog-swatch-fill' style='background:" +
+        "rgba(220,38,38,0.55);border-color:#450a0a'></span>" +
+        "Solid red = to be auctioned Jan. 2027 (legal-description " +
+        "unit; cut is smaller)</div>" +
+        "<div class='tog-timber-key-row'>" +
+        "<span class='tog-swatch-fill' style='background:" +
+        "#7f1d1d;border-color:#450a0a'></span>" +
+        "Darkest red = legal unit crosses the trail (2 tracts)" +
+        "</div>";
+      label.parentNode.insertBefore(key, label.nextSibling);
+    },
+  },
+  {
     /* Statewide timber, PLANNED (Paul, Nov 16, 2026 — planned
        first; Paul, Nov 17, 2026 — OFF by default at startup):
-       1,190 features in the 2-mile corridor — both DNR
-       stand-exam programs (10-yr 1,077 + annual 89) plus 24
-       upcoming county sales / appraisals. Renamed Nov 18, 2026
-       (Paul): "Planned harvests" → "Examined for future sale" —
-       1,166 of 1,190 are exams, and an exam is not a guaranteed
-       sale; the 24 upcoming sales are the exception. Layer id
+       2,407 features in the 2-mile corridor PLUS the Arrowhead
+       reroute corridor (Paul, Dec 14, 2026 — timber layers
+       included for the reroute) — both DNR stand-exam programs
+       (10-yr 2,168 + annual 210) plus 29 upcoming sales.
+       Renamed Nov 18, 2026 (Paul): "Planned harvests" →
+       "Examined for future sale" — 2,378 of 2,407 are exams,
+       and an exam is not a guaranteed sale; the 29 upcoming
+       sales are the exception. Layer id
        stays logplanned; the `timing` property stays past |
        planned. OFF by default: the
        watch list is a toggle the reader turns on, not a layer
-       the map opens with. Style is timberStyle: one lime for every
-       seller, planned is a solid fill (a near-term year
-       >= 2024 fills stronger) — except the 24 upcoming sales,
-       which fill red (TIMBER_SALE_FILL) so what is identified
-       for sale reads at a glance, and except the 219 features
-       inside the Arrowhead reroute corridor, which fill SOLID
-       red (Nov 19, 2026, Paul). The toggle's swatch is that same
-       solid lime. Same file as the past toggle below;
+       the map opens with. Style is timberStyle: one red family
+       for every seller (Dec 14, 2026, Paul — more red to stand
+       out over the base maps), planned is a bright red fill
+       (a near-term year >= 2024 fills stronger) — except the
+       29 upcoming sales, which fill deeper red
+       (TIMBER_SALE_FILL) so what is identified for sale reads
+       first, and except the 1,500 features inside the Arrowhead
+       reroute corridor, which fill darkest solid red
+       (Nov 19, 2026, Paul). The toggle's swatch is that same
+       bright red. Same file as the past toggle below;
        the second fetch of the same URL is served from the
        browser HTTP cache. */
-    id: "logplanned", label: "Examined for future sale — watch list",
+    id: "logplanned", label: "Assessed for future sale — watch list",
     subgroup: "Timber sales",
-    title: "Stands examined for future sale statewide along the trail — the watch list. Solid lime fill = examined for future sale; solid red fill = identified for sale (24 upcoming sales) or inside the Arrowhead reroute corridor (219 features, past + examined). 1,166 are DNR stand exams and 24 are upcoming sales; an exam is not a guaranteed sale.",
+    title: "Assessed for future sale statewide along the trail — the watch list. Amber fill = assessed/examined, not yet a sale; solid red fill = to be auctioned (29 identified upcoming sales). Black edge = inside the Arrowhead reroute corridor (1,500 features; corridor included in full since Dec 14, 2026). An exam is not a guaranteed sale.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
-      color: "#65a30d",
-      border: "#3f6212" },
+      color: "#f59e0b",
+      border: "#92400e" },
     build: function (gj) {
       var planned = {
         type: "FeatureCollection",
@@ -7761,6 +8264,8 @@ var LAYERS = [
         style: timberStyle,
         onEachFeature: function (f, l) { bindPop(l, logStatewidePopup(f)); },
       });
+      layer._timberStyleFn = timberStyle;
+      timberLayerRefs.push(layer);
       return layer;
     },
     /* Panel key (Paul, Nov 16, 2026 — past / future only):
@@ -7772,43 +8277,42 @@ var LAYERS = [
       var html = "<div class='tog-timber-key-title'>" +
         "Fill = status</div>";
       html += "<div class='tog-timber-key-row'>" +
-        "<span class='tog-swatch-fill' style='background:#65a30d;" +
-        "border-color:#3f6212'></span>" +
-        "Solid fill = examined for future sale (watch list)</div>";
+        "<span class='tog-swatch-fill' style='background:" +
+        "rgba(245,158,11,0.60);border-color:#92400e'></span>" +
+        "Amber fill = assessed for future sale — not yet a sale</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(225,29,72,0.55);border-color:#9f1239'></span>" +
-        "Red fill = identified for sale — upcoming sale (24)</div>";
+        "rgba(220,38,38,0.85);border-color:#450a0a'></span>" +
+        "Solid red fill = to be auctioned — identified upcoming sale (29; January tracts in layer above)</div>";
       html += "<div class='tog-timber-key-row'>" +
-        "<span class='tog-swatch-fill' style='background:#e11d48;" +
-        "border-color:#9f1239'></span>" +
-        "Solid red fill = inside the Arrowhead reroute corridor (219)</div>";
+        "<span class='tog-swatch-fill' style='background:transparent;" +
+        "border:2px solid #111827'></span>" +
+        "Black edge = inside the Arrowhead reroute corridor (1,500)</div>";
       html += "<div class='tog-timber-key-row'>" +
         "<span class='tog-swatch-fill' style='background:" +
-        "rgba(101,163,13,0.10);border:1px dashed #3f6212'></span>" +
-        "Dashed faint outline = past (sold), outside the corridor</div>";
+        "rgba(107,114,128,0.15);border:1px dashed #374151'></span>" +
+        "Dashed gray outline = already auctioned (past/sold)</div>";
       key.innerHTML = html;
       label.parentNode.insertBefore(key, label.nextSibling);
     },
   },
   {
-    /* Statewide timber, PAST (Paul, Nov 16, 2026): 361 sold /
-       completed sales in the 2-mile corridor — county sales 317
-       + USFS EDW 44. OFF by default and LAZY: historical
-       context. Style is timberStyle: one lime for every seller,
-       past is a dashed outline with only a faint fill, so past
-       reads as past at a glance — except the 35 past sales inside
-       the Arrowhead reroute corridor, which fill solid red
-       (Nov 19, 2026, Paul). The toggle's swatch is the
-       same lime, faded. */
-    id: "logpast", label: "Past timber sales",
+    /* Statewide timber, PAST (Paul, Nov 16, 2026): 428 sold /
+       completed sales in the 2-mile + Arrowhead reroute
+       corridors (Dec 14, 2026) — county sales 337 + USFS EDW 91.
+       OFF by default and LAZY: historical context. Style is
+       timberStyle: dashed gray outline, faint gray fill —
+       except the 101 past sales inside the reroute corridor,
+       which fill darkest solid red (Nov 19, 2026, Paul).
+       The toggle's swatch is the same bright red, faded. */
+    id: "logpast", label: "Auctioned — past timber sales",
     subgroup: "Timber sales",
-    title: "Sold / completed timber sales statewide along the trail — historical context. Dashed faint outline = past outside the Arrowhead reroute corridor; past sales inside the corridor fill solid red",
+    title: "Already auctioned — sold/completed timber sales statewide along the trail and inside the Arrowhead reroute corridor (428). Dashed gray outline with faint gray fill = auctioned/past. Black edge = inside the Arrowhead reroute corridor.",
     file: "data/timber-sales-minnesota.geojson",
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
-      color: "#65a30d",
-      border: "#3f6212", opacity: 0.45 },
+      color: "#6b7280",
+      border: "#374151", opacity: 0.45 },
     build: function (gj) {
       var past = {
         type: "FeatureCollection",
@@ -7821,6 +8325,8 @@ var LAYERS = [
         style: timberStyle,
         onEachFeature: function (f, l) { bindPop(l, logStatewidePopup(f)); },
       });
+      layer._timberStyleFn = timberStyle;
+      timberLayerRefs.push(layer);
       return layer;
     },
   },
@@ -7843,7 +8349,13 @@ var LAYERS = [
     id: "wetlands-nwi", label: "Wetlands (NWI) — trail routing",
     subgroup: "Wetlands + soils",
     title: "National Wetlands Inventory along the whole Minnesota trail, classified for trail routing. Amber dashed fill = MAYBE — short crossing only (bog bridge, boardwalk, turnpike or puncheon, by water regime). Solid red fill = NO-GO — avoid (open water, large bog, perennial riverine). Screening only: NWI is not a delineation.",
-    file: "data/wetlands-nwi-minnesota.geojson",
+    /* Chunks 1–3 of the wetlands file (Nov 28, 2026): the single
+       50 MB file exceeds Cloudflare's 25 MB direct-upload limit,
+       so the preview fell back to index.html for it. The three
+       chunks merge into one FeatureCollection before build. */
+    files: ["data/wetlands-nwi-minnesota-1.geojson",
+            "data/wetlands-nwi-minnesota-2.geojson",
+            "data/wetlands-nwi-minnesota-3.geojson"],
     onByDefault: false, group: "The land",
     swatch: { kind: "fill",
       color: "#f59e0b",
@@ -7878,6 +8390,93 @@ var LAYERS = [
       label.parentNode.insertBefore(key, label.nextSibling);
     },
   },
+/* NISAR wiring (added by scripts/build_nisar_corridor.py --stage wire).
+   Layer id: nisar-gcov-rgb. Tiles: site/tiles/nisar-gcov-rgb/<date-set>/{z}/{x}/{y}.png
+   The date-set directory is the mosaic's dates, e.g. 20261110-20261115.
+   The date selector (Phase 2, 2026-12-01) swaps the <date-set>
+   segment the same way the Sentinel-2 selector swaps its time
+   window (see setS2Date): a <select> under the toggle in panelExtra,
+   the corner chip following via showImageryDate(). Default is the
+   corridor set 20261122-20261127; the second set is the Border
+   Route Trail, single frame 041_D_064, 20 Nov 2026 (53 tiles). */
+  {
+    id: "nisar-gcov-rgb", label: "NISAR GCOV RGB — wetland routing",
+    group: "Crossings & land", onByDefault: false,
+    title: "NASA-ISRO NISAR L-band GCOV backscatter, RGB (HH, HV, HH/HV) — corridor only, 250 m either side of the trail + the Arrowhead reroute + the Star of the North trail. Scenes 20261122 to 20261127 (frames on different dates). Full native resolution. Blend with the basemap (multiply) is a checkbox under the layer in the panel, on by default.",
+    file: null, noFetch: true,
+    swatch: { kind: "line", color: "#db2777" },
+    build: function () {
+      /* Dedicated pane, z-index 250: directly above the basemap
+         tiles (tilePane, 200) and below every vector overlay
+         (overlayPane, 400; markerPane, 600). A basemap switch
+         re-adds its tiles into tilePane, so it can never cover
+         this layer — before this pane the layer lived in
+         tilePane and a switch buried it (Paul, Nov 30: Bare
+         Earth MN LiDAR made it vanish; the checkbox stayed on,
+         the layer was covered, not removed). The strip can
+         multiply with the basemap — that is a panel toggle
+         (below), not the layer's rendering; transparent pixels
+         stay transparent either way and vector overlays above
+         are unaffected. */
+      if (!map.getPane("nisarGcovPane")) {
+        map.createPane("nisarGcovPane").style.zIndex = 250;
+      }
+      /* Blend is an option, not the rendering: read the panel
+         toggle (checked by default) every time the layer is
+         switched on, so the choice takes effect on re-enable
+         too. Multiply blends the strip with the basemap beneath
+         it (topo contours / hillshade show through); normal is
+         a plain overlay. */
+      var blendBox = document.getElementById("nisar-blend-toggle");
+      map.getPane("nisarGcovPane").style.mixBlendMode =
+        (blendBox && !blendBox.checked) ? "normal" : "multiply";
+      var layer = L.tileLayer("tiles/nisar-gcov-rgb/" + nisarDateSet +
+        "/{z}/{x}/{y}.png", {
+        pane: "nisarGcovPane",
+        minZoom: 8, maxZoom: 18, maxNativeZoom: 13, tms: false,
+        attribution: "NISAR: NASA / ISRO / ASF",
+      });
+      layer.on("add", showImageryDate);
+      layer.on("remove", showImageryDate);
+      return layer;
+    },
+    panelExtra: function (label) {
+      /* Blend toggle (Paul, Nov 30, 2026): multiply is an
+         OPTION, not the layer's rendering. Checked by default,
+         so the blended version is what he sees first. Applies
+         live while the layer is on (the pane is restyled
+         directly); the def's build() reads the box, so the
+         choice also takes effect the next time the layer is
+         switched on. Not persisted in the share hash — the
+         hash only tracks layer ids. */
+      var row = document.createElement("label");
+      row.style.paddingLeft = "24px";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = true;
+      box.id = "nisar-blend-toggle";
+      row.appendChild(box);
+      row.appendChild(document.createTextNode("Blend with basemap (multiply)"));
+      row.title = "Multiply the radar strip with the basemap so topo contours and hillshade show through. Uncheck for a plain overlay.";
+      box.addEventListener("change", function () {
+        var pane = map.getPane("nisarGcovPane");
+        if (pane) pane.style.mixBlendMode = box.checked ? "multiply" : "normal";
+      });
+      label.parentNode.insertBefore(row, label.nextSibling);
+      /* Date-set selector (Phase 2, 2026-12-01): corridor
+         20261122-20261127 by default, Border Route Trail 20261120
+         as the second set. */
+      var gcovDef = layerById("nisar-gcov-rgb");
+      if (gcovDef) {
+        nisarDateSelectRow(label, row, gcovDef, [
+          ["20261122-20261127", "22–27 Nov 2026 — Walker corridor"],
+          ["20261120", "20 Nov 2026 — Border Route Trail"],
+        ], nisarDateSet, NISAR_GCOV_TITLES, function (v) { nisarDateSet = v; });
+      }
+    },
+    popup: function () { return null; },
+  },
+
   {
     /* DNR forest health survey 2025 (Paul, Nov 13, 2026 — "Wire
        the three ready layers"): 123 polygons in the corridor
@@ -8826,6 +9425,7 @@ var LAYERS = [
          keeps bringing dots and hit circles to the front together,
          after the stretches. */
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var c = f.geometry && f.geometry.coordinates;
         if (!c) return;
         var hit = L.circleMarker([c[1], c[0]], {
@@ -8873,6 +9473,7 @@ var LAYERS = [
         placesKindLayers[t[0]] = L.layerGroup();
       });
       gj.features.forEach(function (f) {
+        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         /* Chapter entries ride the gazetteer for Find, but the
            Chapter places layer draws them — never both. */
@@ -10024,19 +10625,29 @@ var shareHashReady = false; /* false until applyHash has run, so the
    any unlisted toggle at its default, so it accepts both the old
    long form and this compact form — old shared links keep
    working, and applying one normalizes it to the compact form
-   (applyHash calls writeShareHash at the end). v=/view=/base=
-   are unchanged. A defaultFrom layer ("boundaries", derived from
+   (applyHash calls writeShareHash at the end). Second pass
+   (Nov 30, 2026): v= dropped (the reader never looks at it),
+   base= dropped when it is the default topo, coordinates to
+   4 decimals (~11 m, plenty for a trail map). A defaultFrom layer ("boundaries", derived from
    "stretches") counts as at-default when it matches its source
    toggle's CURRENT state, because that is what the reader
    re-derives for an unlisted boundaries. */
 function writeShareHash() {
   if (!shareHashReady || !history.replaceState) return;
   var c = map.getCenter();
-  var parts = ["v=" + currentView,
-    "view=" + c.lat.toFixed(5) + "," + c.lng.toFixed(5) + "," +
-      map.getZoom(),
-    "base=" + (currentBase && currentBase.code ?
-      currentBase.code : "topo")];
+  /* Compact, second pass (Nov 30, 2026): v= is dropped — the reader
+     never looks at it — base= is dropped when it is the default
+     topo, and coordinates go to 4 decimals (~11 m, plenty for a
+     trail map). Old links with v=/base=/5 decimals still open:
+     the reader only acts on params that are present. */
+  var parts = [];
+  if (currentChapter) parts.push("chapter=" + currentChapter);
+  parts.push(
+    "view=" + c.lat.toFixed(4) + "," + c.lng.toFixed(4) + "," +
+      map.getZoom());
+  var baseCode = (currentBase && currentBase.code ?
+    currentBase.code : "topo");
+  if (baseCode !== "topo") parts.push("base=" + baseCode);
   var layerParts = [];
   LAYERS.forEach(function (def) {
     if (def.enabled === false || !def.box) return;
@@ -10071,7 +10682,7 @@ function writeShareHash() {
    order; the PANEL order is this list, so a def's group decides
    where its toggle lands, not its position in the array. */
 var PANEL_GROUPS = ["The trail", "Road walk", "ITM inventory", "Agency Maps",
-                    "Other trails", "The land", "Land ownership", "Around the trail",
+                    "Other trails", "Crossings & land", "The land", "Land ownership", "Around the trail",
                     "Your layers"];
 LAYERS.forEach(function (def) {
   def.layer = null;
@@ -10113,6 +10724,7 @@ LAYERS.forEach(function (def) {
   box.addEventListener("change", function () {
     if (box.checked) { ensureLayer(def, true); }
     else if (def.layer) { map.removeLayer(def.layer); }
+    showImageryDate(); /* the corner chip lists live-layer dates too */
     if (def.id === "treeheight") updatePresentKey();
     /* No cross-toggle mirroring: Adoption segment ends are
        controlled only by their own checkbox (Nov 11, 2026). */
@@ -10134,7 +10746,7 @@ LAYERS.forEach(function (def) {
   if (box.checked) ensureLayer(def, false);
 });
 /* Phase 2: lay the toggles out in panel (task) order. */
-var GROUP_PULLDOWNS = ["The trail", "Road walk", "ITM inventory", "Agency Maps", "Other trails", "The land",
+var GROUP_PULLDOWNS = ["The trail", "Road walk", "ITM inventory", "Agency Maps", "Other trails", "Crossings & land", "The land",
   "Land ownership", "Around the trail", "Your layers"]; /* Paul, Nov 13, 2026 — these groups are
   pull-downs: a disclosure on the heading, the layers hidden
   until opened. (The trail + Land ownership first; ITM inventory
@@ -10246,14 +10858,18 @@ wireCanopyHover();
   if (showBtn) showBtn.addEventListener("click", function () {
     setPresent(false);
   });
-  /* Copy link (Paul, Nov 12, 2026): copies the current URL with
-     the up-to-date share hash, so the recipient opens exactly
-     this view. Clipboard API where it exists (https / localhost),
-     textarea + execCommand fallback for plain http. */
+  /* Copy link (Paul, Nov 12, 2026): copies the current view as a
+     link, so the recipient opens exactly this view. Clipboard API
+     where it exists (https / localhost), textarea + execCommand
+     fallback for plain http. Short form (Nov 30, 2026): the copied
+     URL uses the short canonical origin pauljmorin.github.io/itm/,
+     whose redirect forwards to this viewer and preserves the hash
+     — the same view on a shorter link, whichever address the
+     viewer itself was opened from. */
   var copyLinkBtn = document.getElementById("copy-link-btn");
   if (copyLinkBtn) copyLinkBtn.addEventListener("click", function () {
     writeShareHash(); /* the hash must carry the state as of now */
-    var url = location.href;
+    var url = "https://pauljmorin.github.io/itm/" + location.hash;
     function done(ok) {
       copyLinkBtn.textContent = ok ? "Copied" :
         "Copy failed — copy the address bar";
@@ -10283,6 +10899,140 @@ wireCanopyHover();
   });
 })();
 
+
+/* Chapter board presets: apply + buttons (Paul, Dec 15, 2026).
+   Applying a preset turns the board layers on, the past-sales /
+   parcels / ITM-inventory layers off (except ITM's own), reveals
+   every affected toggle by expanding its collapsed group and
+   subgroup, opens the Legend, and writes a plain-language note
+   in the panel. A #layers= token in the same link still wins
+   over the preset (applyHash runs the preset first). */
+function revealToggle(def) {
+  var el = def && def._label;
+  while (el && el !== togglesEl) {
+    if (el.classList && el.classList.contains("collapsed")) {
+      el.classList.remove("collapsed");
+      var head = el.previousElementSibling;
+      var btn = head ? head.querySelector(".tog-expand") : null;
+      if (btn) { btn.textContent = "\u25be";
+        btn.setAttribute("aria-expanded", "true"); }
+    }
+    el = el.parentElement;
+  }
+}
+function setLayerOn(id, on) {
+  var def = layerById(id);
+  if (!def || !def.box) return;
+  def.box.checked = !!on;
+  if (on) { ensureLayer(def, false); revealToggle(def); }
+  else if (def.layer) { map.removeLayer(def.layer); }
+}
+function applyChapterPreset(code, fit) {
+  var preset = chapterPreset(code);
+  if (!preset) return false;
+  currentChapter = preset.code;
+  BOARD_LAYERS_ON.forEach(function (id) { setLayerOn(id, true); });
+  BOARD_LAYERS_OFF.forEach(function (id) { setLayerOn(id, false); });
+  /* Parcels stay off, but their toggle is revealed so a board
+     member can turn the owner-name layer on deliberately. */
+  revealToggle(layerById("parcels-ownership"));
+  if (preset.code !== "itm") {
+    ITM_ONLY_LAYERS.forEach(function (id) { setLayerOn(id, false); });
+  }
+  if (preset.code !== "stn") setLayerOn("trail-stn", false);
+  (preset.off || []).forEach(function (id) { setLayerOn(id, false); });
+  (preset.on || []).forEach(function (id) { setLayerOn(id, true); });
+  if (fit) {
+    try { map.fitBounds(preset.bounds, { padding: [24, 24] }); }
+    catch (e) {}
+  }
+  var cpBody = document.getElementById("chapter-presets-body");
+  if (cpBody && cpBody.classList.contains("collapsed")) {
+    cpBody.classList.remove("collapsed");
+    var cpBtn = document.getElementById("chapter-presets-expand");
+    if (cpBtn) { cpBtn.textContent = "\u25be";
+      cpBtn.setAttribute("aria-expanded", "true");
+      cpBtn.title = "Hide Center on chapter"; }
+  }
+  var btns = document.querySelectorAll("#chapter-presets button");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].setAttribute("aria-pressed",
+      btns[i].getAttribute("data-chapter") === preset.code ?
+        "true" : "false");
+  }
+  var note = document.getElementById("chapter-preset-note");
+  if (note) {
+    note.hidden = false;
+    note.textContent = preset.name + " board view: trail, " +
+      "chapter boundaries, NCTA mile markers (the authoritative " +
+      "mileage), trail alerts and reroutes, timber to be " +
+      "auctioned (red) and assessed for future sale (amber), " +
+      "government-owned lands, and NCTA Places are on; their " +
+      "toggles are open in the panel below. Already-auctioned " +
+      "timber (dashed gray) and parcels (owner name only) are " +
+      "off — turn them on in the panel if needed." +
+      (preset.code === "itm" ?
+        " Chainage here is derived miles from the chapter's " +
+        "west end, not NCTA mileage." : "") +
+      (preset.code === "arw" ?
+        " Ownership parcels are ON and colored " +
+        "by class; government-owned and timber washes are OFF " +
+        "in this preset so the parcels read at corridor zoom." : "") +
+      (preset.note ? " " + preset.note : "");
+  }
+  /* Open the Legend directly, not via btn.click(): on a
+     #chapter= load this runs before the corner-UI wiring at
+     the end of the file, so the button has no listener yet. */
+  var legendCard = document.getElementById("legend-card");
+  var legendBtn = document.getElementById("btn-legend");
+  if (legendCard) {
+    legendCard.hidden = false;
+    if (preset.code === "arw") {
+      var oh = document.getElementById("legend-ownership");
+      if (oh) legendCard.scrollTop = Math.max(0, oh.offsetTop - 48);
+    } else legendCard.scrollTop = 0;
+  }
+  if (legendBtn) {
+    legendBtn.setAttribute("aria-pressed", "true");
+    legendBtn.classList.add("active");
+  }
+  document.body.setAttribute("data-chapter-preset", preset.code);
+  syncCampingBox();
+  syncAlertsBox();
+  writeShareHash();
+  return true;
+}
+(function buildChapterPresets() {
+  var host = document.getElementById("chapter-presets");
+  if (!host) return;
+  /* Center on chapter pull-down (Paul, Dec 25, 2026): same
+     whole-row disclosure as the layer groups; pills keep their
+     exact one-click board behavior inside. */
+  var head = document.getElementById("chapter-presets-head");
+  var body = document.getElementById("chapter-presets-body");
+  var btn = document.getElementById("chapter-presets-expand");
+  if (head && body && btn) {
+    head.addEventListener("click", function () {
+      var collapsed = body.classList.toggle("collapsed");
+      btn.textContent = collapsed ? "\u25b8" : "\u25be";
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      btn.title = (collapsed ? "Show " : "Hide ") + "Center on chapter";
+    });
+  }
+  CHAPTER_PRESETS.forEach(function (preset) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = preset.name;
+    b.setAttribute("data-chapter", preset.code);
+    b.setAttribute("aria-pressed", "false");
+    b.title = "Board view: " + preset.name;
+    b.addEventListener("click", function () {
+      applyChapterPreset(preset.code, true);
+    });
+    host.appendChild(b);
+  });
+})();
+
 /* Optional URL hash — the shareable view (Paul, Nov 12, 2026;
    full format documented at writeShareHash):
    #view=lat,lon,zoom opens at that view instead of fitting the
@@ -10300,6 +11050,12 @@ var requestedView = null;
     requestedView = [parseFloat(vm[1]), parseFloat(vm[2])];
     requestedView.push(parseFloat(vm[3]));
   }
+  var cm = /chapter=([a-z]+)/.exec(hash);
+  if (cm && chapterPreset(cm[1])) {
+    /* Preset first; #layers= tokens below override it. Framing:
+       #view= wins if present, else the chapter bounds. */
+    applyChapterPreset(cm[1], !vm);
+  }
   var bm = /base=([a-z0-9\-]+)/.exec(hash);
   if (bm) {
     var baseDef = baseByCode(bm[1]);
@@ -10311,11 +11067,20 @@ var requestedView = null;
      is left exactly as the panel built it, so old links restore
      the same view they always did. */
   var m = /layers=([a-z,\-]+)/.exec(hash);
+  /* Old parcel layer ids (pre Dec 25, 2026) map to the single
+     statewide ownership layer; Driftless has no successor. */
+  var LAYER_ALIASES = { "parcels": "parcels-ownership",
+    "parcels-arrowhead": "parcels-ownership",
+    "parcels-arrowhead-ownership": "parcels-ownership",
+    "parcels-stn": "parcels-ownership" };
   var wanted = [], unwanted = [];
   if (m) {
     m[1].split(",").forEach(function (tok) {
-      if (tok.charAt(0) === "-") unwanted.push(tok.slice(1));
-      else if (tok) wanted.push(tok);
+      var neg = tok.charAt(0) === "-";
+      var id = neg ? tok.slice(1) : tok;
+      if (LAYER_ALIASES[id]) id = LAYER_ALIASES[id];
+      if (neg) unwanted.push(id);
+      else if (id) wanted.push(id);
     });
     LAYERS.forEach(function (def) {
       if (def.enabled === false || !def.box) return;
@@ -10325,6 +11090,20 @@ var requestedView = null;
       } else if (wanted.indexOf(def.id) >= 0 && !def.box.checked) {
         def.box.checked = true;
         ensureLayer(def, false);
+        /* Reveal its toggle: expand collapsed group/subgroup
+           ancestors so a hash-enabled layer can be turned off
+           where it sits with its siblings (Paul, Dec 14). */
+        var el = def._label;
+        while (el && el !== togglesEl) {
+          if (el.classList && el.classList.contains("collapsed")) {
+            el.classList.remove("collapsed");
+            var head = el.previousElementSibling;
+            var btn = head ? head.querySelector(".tog-expand") : null;
+            if (btn) { btn.textContent = "▾";
+              btn.setAttribute("aria-expanded", "true"); }
+          }
+          el = el.parentElement;
+        }
       }
     });
   }
@@ -10398,6 +11177,10 @@ var requestedView = null;
 function ensureLayer(def, announce) {
   if (def.enabled === false) return;
   if (def.layer) {
+    /* Live layers re-fetch on every toggle-on (Nov 28, 2026 —
+       the WFIGS fire feed): a def with a `refresh` re-reads its
+       source instead of serving the first fetch forever. */
+    if (def.refresh) { try { def.refresh(def); } catch (e) {} }
     def.layer.addTo(map);
     if (def.gate) def.gate();
     return;
@@ -10408,6 +11191,7 @@ function ensureLayer(def, announce) {
     /* Built from live objects, not a file (the Tree height
        overlay is two tile layers, not GeoJSON). */
     def.layer = def.build(null);
+    if (def.refresh) { try { def.refresh(def); } catch (e) {} }
     if (def.box && def.box.checked) def.layer.addTo(map);
     def.loading = false;
     if (def.errEl) def.errEl.hidden = true;
@@ -10415,12 +11199,38 @@ function ensureLayer(def, announce) {
     return;
   }
   if (announce) setStatus("Loading " + def.label + "…");
-  fetch(def.file)
-    .then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    })
-    .then(function (gj) {
+  /* A def with `files` loads several chunks and merges them into
+     one FeatureCollection before build (Nov 28, 2026 — the
+     wetlands + snowmobile files exceed Cloudflare's 25 MB
+     direct-upload limit, so the preview serves the index.html
+     fallback for the single file; the chunks are each under it).
+     A fetch that returns HTML instead of JSON (the preview's
+     fallback for a missing or oversize asset) says so plainly
+     instead of surfacing the raw parse error. */
+  var fileList = def.files || [def.file];
+  Promise.all(fileList.map(function (u) {
+    return fetch(u)
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      })
+      .then(function (t) {
+        if (/^\s*</.test(t)) {
+          throw new Error("not available on this preview — try the live site");
+        }
+        return JSON.parse(t);
+      });
+  }))
+    .then(function (parts) {
+      var gj = parts[0];
+      if (parts.length > 1) {
+        var feats = [];
+        parts.forEach(function (p) {
+          feats.push.apply(feats, p.features || []);
+        });
+        gj = { type: "FeatureCollection", features: feats };
+        if (parts[0].metadata) gj.metadata = parts[0].metadata;
+      }
       def.layer = def.build(gj);
       if (def.box && def.box.checked) def.layer.addTo(map);
       if (def.gate) def.gate();
@@ -10428,6 +11238,11 @@ function ensureLayer(def, announce) {
         if (requestedView) {
           map.setView([requestedView[0], requestedView[1]],
                       requestedView[2]);
+        } else if (currentChapter && chapterPreset(currentChapter)) {
+          try {
+            map.fitBounds(chapterPreset(currentChapter).bounds,
+              { padding: [24, 24] });
+          } catch (e) {}
         } else {
           /* Pad generously (UX P1): the east terminus label reaches
              ~90 px past its anchor and was clipped at the viewport
@@ -10510,12 +11325,9 @@ function assertDrawOrder() {
        NCT tread; "atv", "ohm", "snow", "sht", "brt", "driftless",
        "near-brt-sht" and "bwca-portages" sit between the sheet
        outlines and the Minnesota line, under the NCT tread.
-       "parcels-driftless" sits with "parcels", directly after
-       it, in the land-ownership fills. Nov 18, 2026: "parcels-
-       arrowhead" sits with "parcels" directly after
-       "parcels-driftless"; "parcels-stn" sits directly after
-       "parcels-arrowhead"; "gov-owned" sits directly after
-       "parcels-stn"; "roadwalk" sits directly over "trail" (the
+       "parcels-ownership" (Dec 25, 2026, the single statewide
+       parcel layer) sits in the land-ownership fills, directly
+       before "gov-owned"; "roadwalk" sits directly over "trail" (the
        on-road highlight over the tread); "trail-stn" sits directly
        after "trail" (Nov 19, 2026: the Star of the North chapter
        line, drawn like the chapter line over the state line);
@@ -10537,9 +11349,9 @@ function assertDrawOrder() {
        land layers
        (foresthealth, invasives, chippewa-plan) sit with the
        other "The land" fills, after easements, before access. */
-    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-stn", "gov-owned", "logfim",
-     "logpast", "logplanned", "easements", "wetlands-nwi", "foresthealth",
-     "invasives", "chippewa-plan", "access",
+    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels-ownership", "gov-owned", "logfim",
+     "logpast", "logplanned", "logjanuary", "easements", "wetlands-nwi", "foresthealth",
+     "invasives", "chippewa-plan", "fireincidents", "access",
      "roads", "nctasheets",
      "dnr-waboose", "dnr-burntside-bear-island", "dnr-grand-portage-sf",
      "dnr-remer", "dnr-white-earth", "dnr-itasca-summer",
@@ -10559,7 +11371,8 @@ function assertDrawOrder() {
      "places",
      "alerts", "chapterplaces", "campsites-arrowhead", "campsites-stn",
      "dnr-campgrounds", "nbi-bridges",
-     "roadwalk-speeds", "roadwalk-crashes", "shoulder-points", "assets"].forEach(function (id) {
+     "roadwalk-speeds", "roadwalk-crashes", "shoulder-points", "assets",
+     "firehotspots-viirs", "firehotspots-modis"].forEach(function (id) {
       var d = layerById(id);
       if (!d || !d.layer || !map.hasLayer(d.layer)) return;
       if (d.layer.bringToFront) { d.layer.bringToFront(); return; }
@@ -10640,13 +11453,11 @@ function legendHtml() {
        Object.keys(ACCESS_STYLES).forEach(...)
        add("", "<strong>Roads</strong>");
        ["A", "B", "C", "F"].forEach(...) */
-  add("", "<strong>Parcels</strong>");
-  add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
-    "Parcel the trail crosses");
-  add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
-    "Adjoining parcel (corridor ring)");
-  add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
-    "Driftless parcel (Iowa Co., WI — half-mile corridor)");
+  add("", "<strong id='legend-ownership'>Parcels — ownership (statewide)</strong>");
+  Object.keys(OWNERSHIP_STYLES).forEach(function(k){
+    add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
+  });
+  add("", "Fill = ownership class. Dashed heavy outline = trail crosses parcel, agreement unknown; plain fill = adjoining ring, or Arrowhead reroute polygon. Owner name/address published (Nov 10 ruling); residual Unknown unsurveyed/no record.");
   add("", "<strong>Government-owned lands</strong>");
   add("<span class='swatch fill' style='background:#1d4ed8'></span>",
     "Federal — National Forest / National Wildlife Refuge / other");
@@ -10659,21 +11470,32 @@ function legendHtml() {
   add("<span class='swatch fill' style='background:#be185d'></span>",
     "Tribal — reservation land");
   add("", "Private land — see Parcels (click a parcel for the owner)");
+  add("", "<strong>NISAR radar</strong>");
+  add("<span class='swatch fill' style='background:#4ade80'></span>",
+    "NISAR GCOV RGB — radar imagery along the trail corridor (Nov 22–27, 2026)");
   add(pin(COLORS.assetPin), "Asset pin (photo inventory)");
-  /* Timber sales (Paul, Nov 16, 2026 — past / future only):
-     one lime for every seller; a solid fill is examined for
-     future sale, a solid red fill is identified for sale
-     (Nov 18, 2026 — 24 upcoming sales), a dashed faint outline
-     is past. The seller is named in each popup's first line,
-     not by color. */
+  /* Timber sales (Paul, Nov 16, 2026 — past / future only;
+     recolored Dec 14, 2026 — more red over the base maps):
+     one red family for every seller; bright red is examined
+     for future sale, deeper red is identified for sale
+     (29 upcoming sales, Dec 14, 2026), darkest solid red is
+     inside the Arrowhead reroute corridor, a dashed faint red
+     outline is past. The seller is named in each popup's
+     first line, not by color. */
   add("", "<strong>Timber sales</strong>");
-  add("<span class='swatch fill' style='background:#65a30d'></span>",
-    "Solid fill = examined for future sale (watch list)");
-  add("<span class='swatch fill' style='background:#e11d48'></span>",
-    "Solid red fill = identified for sale (upcoming sale)");
   add("<span class='swatch fill' style='background:" +
-    "rgba(101,163,13,0.10);border:1px dashed #3f6212'></span>",
-    "Dashed faint outline = past (sold)");
+    "rgba(220,38,38,0.65);border:1px solid #450a0a'></span>",
+    "Solid red fill = to be auctioned (identified upcoming sale; " +
+    "darkest red = January 2027 legal unit crosses the trail)");
+  add("<span class='swatch fill' style='background:" +
+    "rgba(245,158,11,0.60);border:1px solid #92400e'></span>",
+    "Amber fill = assessed for future sale — watch list, not yet a sale");
+  add("<span class='swatch fill' style='background:transparent;" +
+    "border:2px solid #111827'></span>",
+    "Black edge = inside the Arrowhead reroute corridor");
+  add("<span class='swatch fill' style='background:" +
+    "rgba(107,114,128,0.15);border:1px dashed #374151'></span>",
+    "Dashed gray outline = already auctioned (past/sold)");
   add("", "<strong>Trail alerts</strong>");
   add("<span class='swatch alert'></span>",
     "Trail alert — closure, storm damage, reroute (NCTA)");
@@ -10871,6 +11693,22 @@ function legendHtml() {
     });
   }
   wire("btn-legend", "legend-card");
+  /* Visible close on the card itself (Paul, Dec 15, 2026), plus
+     Escape. Both route through the same state as the toggle. */
+  function closeLegend() {
+    var card = document.getElementById("legend-card");
+    var btn = document.getElementById("btn-legend");
+    if (card) card.hidden = true;
+    if (btn) {
+      btn.setAttribute("aria-pressed", "false");
+      btn.classList.remove("active");
+    }
+  }
+  var closeBtn = document.getElementById("legend-close");
+  if (closeBtn) closeBtn.addEventListener("click", closeLegend);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeLegend();
+  });
 })();
 
 /* ---------------------------------------------------------- gazetteer

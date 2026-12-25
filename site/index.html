@@ -29,6 +29,22 @@
       title="Print" aria-label="Print">&#x2399;</button>
   </div>
 
+  <!-- Center on chapter (Paul, Dec 25, 2026): the chapter board
+       pills as a collapsible menu section like the layer groups
+       (THE TRAIL, ROAD WALK, ...), collapsed until opened. -->
+  <div class="tog-group" id="chapter-presets-head">Center on chapter<button
+    type="button" class="tog-expand" id="chapter-presets-expand"
+    aria-expanded="false" aria-label="Show Center on chapter"
+    title="Show Center on chapter">&#9656;</button></div>
+  <div class="tog-group-body collapsed" id="chapter-presets-body">
+  <p class="chapter-preset-intro">One click frames a chapter and
+    turns on the board layers. The link in the address bar (or
+    Copy link) shares that exact view.</p>
+  <div id="chapter-presets" class="chapter-presets"
+    role="group" aria-label="Center on chapter presets"></div>
+  <p id="chapter-preset-note" class="chapter-preset-note" hidden></p>
+  </div>
+
   <h2>Adoption</h2>
   <p class="adopt-line"><strong>73.2 of 76.2 mi adopted.</strong>
     <span class="bar" aria-hidden="true"><i></i></span>
@@ -51,6 +67,81 @@
   <div id="inspector" tabindex="-1"><!-- inspector injected by app.js --></div>
 
   <div id="layer-toggles"><!-- checkboxes injected by app.js --></div>
+
+  <!-- Timber sale announcements (weekly logging/burns watch,
+       Dec 14, 2026): sales announced but not yet mapped as
+       tracts — no tract polygons exist in the sources, so this
+       is a dated list with source links, not map geography.
+       Corridor-closest first; statewide sales labeled as such. -->
+  <details class="sales-announce" id="sales-announce">
+    <summary>Timber sales announced — January 2027</summary>
+    <p class="sales-note">From the weekly logging watch,
+      December 14, 2026. The Hubbard and Bemidji tracts are now
+      mapped from their legal descriptions — turn on
+      <em>Announced January 2027 sales — mapped tracts</em>
+      under “The land” → “Timber sales” (42 tracts; one legal
+      unit crosses the trail at Lake George, one more is within
+      a quarter mile). Polygons are the PLSS legal-description
+      units, not cutting boundaries. Statewide sales below are
+      listed, not mapped.</p>
+    <h3>Closest to the chapter corridor</h3>
+    <ul>
+      <li><strong>Hubbard County — Mon. Jan. 4, 2027, 9:00 a.m.</strong>
+        17 tracts, 15,145 cords, appraised $252,213.75.
+        Room 324 (Board Room, 3rd floor), Hubbard County
+        Government Center, 301 Court Ave., Park Rapids.
+        <a href="https://hubbardcounty.civicweb.net/document/210628/"
+          target="_blank" rel="noopener">Agenda item report</a> ·
+        <a href="https://hubbardcounty.civicweb.net/document/211823/"
+          target="_blank" rel="noopener">Dec. 15 board agenda</a> ·
+        <a href="https://www.parkrapidsenterprise.com/public-notices"
+          target="_blank" rel="noopener">Formal notice (Park Rapids
+          Enterprise, Dec. 19, 2026)</a></li>
+      <li><strong>DNR Bemidji Area Regular — Wed. Jan. 13, 2027.</strong>
+        12 tracts (B01–B12, appraisals B016800–B016811).
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4356"
+          target="_blank" rel="noopener">Notice 4356</a></li>
+      <li><strong>DNR Bemidji Area Intermediate — Wed. Jan. 13, 2027.</strong>
+        13 tracts (X01–X13, appraisals X020552–X020564).
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4357"
+          target="_blank" rel="noopener">Notice 4357</a></li>
+    </ul>
+    <h3>Statewide context — same DNR calendar</h3>
+    <ul>
+      <li><strong>Cloquet Regular — Mon. Jan. 11, 2027.</strong>
+        8 tracts.
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4394"
+          target="_blank" rel="noopener">Notice 4394</a></li>
+      <li><strong>Cloquet Intermediate — Mon. Jan. 11, 2027.</strong>
+        9 tracts.
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4395"
+          target="_blank" rel="noopener">Notice 4395</a></li>
+      <li><strong>Northeast Region Sealed Bid Regular —
+        Wed. Jan. 13, 2027.</strong> 19 tracts.
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4375"
+          target="_blank" rel="noopener">Notice 4375</a></li>
+      <li><strong>Northeast Region Sealed Bid Intermediate —
+        Wed. Jan. 13, 2027.</strong> 27 tracts.
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4376"
+          target="_blank" rel="noopener">Notice 4376</a></li>
+      <li><strong>Sandstone Regular — Thu. Jan. 14, 2027.</strong>
+        1 tract.
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4416"
+          target="_blank" rel="noopener">Notice 4416</a></li>
+      <li><strong>Sandstone Intermediate — Thu. Jan. 14, 2027.</strong>
+        3 tracts.
+        <a href="https://webapps.dnr.state.mn.us/timber_sales_calendar/notice_of_sales/4417"
+          target="_blank" rel="noopener">Notice 4417</a></li>
+    </ul>
+    <p class="sales-note">Also checked Dec. 14: Cass County has
+      no 2027 auction date yet; Clearwater packets unchanged; no
+      new corridor sales in the Cass, FIM, or federal EDW layers.
+      Becker County could not be checked — its timber-sales
+      directory has presented an invalid security certificate
+      four weeks running, so a new Becker packet could be
+      sitting there unseen (baseline folders 05-01-2026 and
+      10-02-2026).</p>
+  </details>
 
   <h2 id="basemap-head">Basemap</h2>
   <div id="background-choices"><!-- base choices injected by app.js --></div>
@@ -88,7 +179,11 @@
        corner buttons, toggled by app.js; both cards start closed. -->
   <div id="corner-ui">
     <div id="legend-card" class="corner-card" hidden>
-      <h2>Legend</h2>
+      <div class="corner-card-head">
+        <h2>Legend</h2>
+        <button type="button" id="legend-close"
+          aria-label="Close legend" title="Close legend">&times;</button>
+      </div>
       <div id="legend"><!-- legend injected by app.js --></div>
     </div>
     <div id="corner-buttons">

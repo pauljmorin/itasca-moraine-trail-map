@@ -20,7 +20,8 @@ __pycache__/
 # The public repo/Pages carry the public view; the site builds its
 # layers from whitelisted copies under site/data/. The files below
 # are the chapter working data and stay local / in the shared Drive.
-# Parcel source carries landowner name fields (privacy rule 1).
+# Raw parcel source files stay local; published parcel owner names
+# and addresses are public per the Nov 10, 2026 ruling in DESIGN.md.
 data/parcels/*.geojson
 # Adopter-joined segment data carries adopter names.
 data/segments/segments.geojson

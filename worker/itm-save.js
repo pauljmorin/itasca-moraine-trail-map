@@ -223,6 +223,36 @@ var ASK_SYSTEM_PROMPT =
   "Escape newlines as \\n inside string values; never put a " +
   "literal newline inside a quoted string.";
 
+/* Editor keys (roadmap Dec 19, 2026). /classify changes the repo, so
+   it needs more than a browser origin, which any script can fake.
+   EDITOR_KEYS is a Worker secret holding JSON that maps each editor's
+   initials to their own long random key, e.g.
+     {"PM": "k3...", "JR": "q9..."}
+   One key per person, so one can be revoked without touching the
+   others. The map sends the key in the X-ITM-Editor-Key header.
+   Returns the editor's initials, or null when the key is missing or
+   unknown. */
+function editorFromRequest(request, env) {
+  var key = request.headers.get("X-ITM-Editor-Key") || "";
+  if (!key || !env.EDITOR_KEYS) return null;
+  var keys;
+  try { keys = JSON.parse(env.EDITOR_KEYS); } catch (e) { return null; }
+  var found = null;
+  Object.keys(keys).forEach(function (initials) {
+    if (timingSafeEqualStr(keys[initials], key)) found = initials;
+  });
+  return found;
+}
+
+function timingSafeEqualStr(a, b) {
+  a = String(a); b = String(b);
+  var diff = a.length ^ b.length;
+  for (var i = 0; i < Math.max(a.length, b.length); i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
 function originAllowed(origin) {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.indexOf(origin) !== -1) return true;
@@ -235,7 +265,7 @@ function corsHeaders(origin) {
   var h = { "Content-Type": "application/json", "Vary": "Origin" };
   if (originAllowed(origin)) h["Access-Control-Allow-Origin"] = origin;
   h["Access-Control-Allow-Methods"] = "POST, OPTIONS";
-  h["Access-Control-Allow-Headers"] = "Content-Type";
+  h["Access-Control-Allow-Headers"] = "Content-Type, X-ITM-Editor-Key";
   return h;
 }
 
@@ -316,7 +346,12 @@ async function writeRepoJson(token, path, sha, data, message) {
 /* POST /classify — {serial, type, condition, photographer, note}.
    Only the fields present in the body are changed; the rest of the
    pin is untouched. */
-async function handleClassify(body, env, origin) {
+async function handleClassify(body, env, origin, editor) {
+  if (!editor) {
+    return json(401, { ok: false, error: "editor_key_required",
+      message: "Saving needs a chapter editor key. Ask the map " +
+        "coordinator for yours." }, origin);
+  }
   if (!body || typeof body !== "object") {
     return json(400, { ok: false, error: "Expected a JSON body." }, origin);
   }
@@ -373,7 +408,7 @@ async function handleClassify(body, env, origin) {
   var typeLabel = p.type || "UN";
   var condLabel = p.condition || "ungraded";
   var message = "Classify " + serial + " as " + typeLabel + ", " +
-    condLabel + " (via map)";
+    condLabel + " (via map, " + editor + ")";
   var committed;
   try {
     committed = await writeRepoJson(env.GITHUB_TOKEN, GEOJSON_PATH,
@@ -1689,6 +1724,12 @@ export default {
     if (request.method !== "POST") {
       return json(405, { ok: false, error: "POST only." }, origin);
     }
+    /* Only the map's own pages may call the Worker. A script can fake
+       an Origin header, so this is a first filter, not the lock: the
+       editor key below is the lock for anything that writes. */
+    if (!originAllowed(origin)) {
+      return json(403, { ok: false, error: "Origin not allowed." }, origin);
+    }
     var body = null;
     try {
       body = await request.json();
@@ -1697,7 +1738,8 @@ export default {
         origin);
     }
     if (url.pathname === "/classify") {
-      return handleClassify(body, env, origin);
+      return handleClassify(body, env, origin,
+        editorFromRequest(request, env));
     }
     if (url.pathname === "/draw") {
       return handleDraw(body, env, origin);

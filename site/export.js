@@ -127,7 +127,7 @@
     logclearwater: "logging-clearwater-timber-sales.geojson",
     foresthealth: "forest-health-2025.geojson",
     contours: "chm-contours.geojson",
-    parcels: "parcels.geojson",
+    "parcels-ownership": "parcels-ownership.geojson",
     nctasheets: "ncta-sheets.geojson",
     access: "access.geojson",
     roads: "roads.geojson",
@@ -164,7 +164,7 @@
   var RENDER_ORDER = [
     "chippewa-plan", "leechlake", "easements", "logfim", "logcass",
     "logedw", "loghubbard", "logbecker", "logclearwater", "foresthealth",
-    "contours", "parcels", "nctasheets", "access", "roads",
+    "contours", "parcels-ownership", "nctasheets", "access", "roads",
     "trail-minnesota", "trail", "stretches", "gaps", "alerts-mn-lines",
     "milemarkers", "invasives", "alerts", "streetview", "places",
     "chapterplaces", "assets", "boundaries", "termini", "chainage",
@@ -205,7 +205,7 @@
   };
   var LEGEND_ORDER = ["trail", "stretches", "gaps", "boundaries",
     "termini", "milemarkers", "chainage", "chapterplaces", "assets",
-    "alerts", "parcels", "roads", "access", "easements", "leechlake"];
+    "alerts", "parcels-ownership", "roads", "access", "easements", "leechlake"];
 
   /* ---------------------------------------------------------- state */
   var tileCache = new Map();
@@ -446,18 +446,24 @@
           });
         });
         return n;
-      case "parcels":
+      case "parcels-ownership": {
+        var OWN = {"federal-usfs":"#1d4ed8","federal-other":"#3b82f6",
+          "state":"#15803d","county-tax-forfeited":"#a8a29e","county":"#78716c",
+          "tribal":"#be185d","municipal":"#9333ea","utility-rail":"#f59e0b",
+          "private-industrial":"#b45309","private-conservation":"#65a30d",
+          "private-other":"#fde047","unknown":"#a1a1aa"};
         feats.forEach(function (f) {
           walkGeom(f.geometry, function (kind, coords) {
             if (kind !== "poly") return;
-            var crossed = f.properties.corridor === "crossed";
+            var crossed = f.properties.status === "crossed";
             fillPoly(ctx, coords, proj,
-              crossed ? "#fdbb84" : "#e7e1c3",
-              crossed ? "#b35806" : "#a89a5b", 0.8, 0.5);
+              OWN[f.properties.ownership_class] || OWN.unknown,
+              "#44403c", crossed ? 1.2 : 0.5, crossed ? 0.85 : 0.55);
             n++;
           });
         });
         return n;
+      }
       case "nctasheets":
         feats.forEach(function (f) {
           walkGeom(f.geometry, function (kind, coords) {

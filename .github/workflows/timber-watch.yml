@@ -1,0 +1,85 @@
+# Weekly timber watch (roadmap Dec 19, 2026).
+#
+# Every Monday: re-pull timber sales along the Minnesota NCT, compare
+# with last week's file, email a digest of what changed within 400 m
+# of the trail or inside the Arrowhead reroute corridor, and commit the
+# refreshed layer so the map and the email agree.
+#
+# Secrets to add once (Settings -> Secrets and variables -> Actions):
+#   RESEND_API_KEY  the same Resend key the itm-save Worker uses
+#   DIGEST_TO       where the digest goes (comma-separated addresses)
+#   DIGEST_FROM     a sender on the domain verified in Resend
+# Run it by hand any time from the Actions tab ("Run workflow").
+
+name: Timber watch
+
+on:
+  schedule:
+    - cron: "17 12 * * 1"   # Mondays 12:17 UTC (6:17 am Central)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install requests shapely pyproj numpy
+
+      - name: Keep last week's file
+        run: cp site/data/timber-sales-minnesota.geojson /tmp/timber-old.geojson
+
+      - name: County boundaries (git-ignored, so fetched each run)
+        run: python3 scripts/fetch_mn_counties.py
+
+      - name: Pull timber sales
+        id: pull
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # The raw pull, then the two enrichment steps the map relies on:
+          # timing (past | planned) and the Arrowhead reroute flag.
+          { python3 scripts/pull_timber_sales_statewide.py &&
+            python3 scripts/add_timber_timing.py &&
+            python3 scripts/add_timber_reroute_flag.py; } 2>&1 | tee /tmp/pull.log
+
+      - name: Build and send the digest
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          DIGEST_TO: ${{ secrets.DIGEST_TO }}
+          DIGEST_FROM: ${{ secrets.DIGEST_FROM }}
+        run: |
+          FAILED=""
+          if [ "${{ steps.pull.outcome }}" != "success" ]; then
+            FAILED="--pull-failed"
+            # A failed pull may leave a partial file: compare and keep the old one.
+            cp /tmp/timber-old.geojson site/data/timber-sales-minnesota.geojson
+          fi
+          python3 scripts/timber_digest.py \
+            --old /tmp/timber-old.geojson \
+            --new site/data/timber-sales-minnesota.geojson \
+            --out /tmp/timber-digest.md --pull-log /tmp/pull.log \
+            $FAILED --send
+          cat /tmp/timber-digest.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the refreshed layer
+        if: steps.pull.outcome == 'success'
+        run: |
+          git config user.name "timber-watch"
+          git config user.email "timber-watch@users.noreply.github.com"
+          git add site/data/timber-sales-minnesota.geojson
+          if git diff --cached --quiet; then
+            echo "No change to the timber layer."
+          else
+            git commit -m "Timber watch: weekly refresh $(date -u +%Y-%m-%d)"
+            git push
+          fi
