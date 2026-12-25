@@ -28,13 +28,21 @@
       title="Print" aria-label="Print">&#x2399;</button>
   </div>
 
-  <h2>Chapter board view</h2>
+  <!-- Center on chapter (Paul, Dec 25, 2026): the chapter board
+       pills as a collapsible menu section like the layer groups
+       (THE TRAIL, ROAD WALK, ...), collapsed until opened. -->
+  <div class="tog-group" id="chapter-presets-head">Center on chapter<button
+    type="button" class="tog-expand" id="chapter-presets-expand"
+    aria-expanded="false" aria-label="Show Center on chapter"
+    title="Show Center on chapter">&#9656;</button></div>
+  <div class="tog-group-body collapsed" id="chapter-presets-body">
   <p class="chapter-preset-intro">One click frames a chapter and
     turns on the board layers. The link in the address bar (or
     Copy link) shares that exact view.</p>
   <div id="chapter-presets" class="chapter-presets"
-    role="group" aria-label="Chapter board view presets"></div>
+    role="group" aria-label="Center on chapter presets"></div>
   <p id="chapter-preset-note" class="chapter-preset-note" hidden></p>
+  </div>
 
   <h2>Adoption</h2>
   <p class="adopt-line"><strong>73.2 of 76.2 mi adopted.</strong>

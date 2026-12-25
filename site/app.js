@@ -109,7 +109,7 @@ var CHAPTER_PRESETS = [
       "misframe it." },
   { code: "arw", name: "Arrowhead",
     bounds: [[47.0987, -93.8570], [47.8485, -92.0933]],
-    on: ["reroute-arrowhead", "campsites-arrowhead", "parcels-arrowhead-ownership"],
+    on: ["reroute-arrowhead", "campsites-arrowhead", "parcels-ownership"],
     off: ["gov-owned", "logjanuary", "logplanned"],
     note: "Framed east of Highway 6 (Arrowhead proper). West of " +
       "there the same tread is the Star of the North chapter, " +
@@ -133,8 +133,7 @@ var CHAPTER_PRESETS = [
 var BOARD_LAYERS_ON = ["trail-minnesota", "trail", "termini",
   "milemarkers", "alerts", "alerts-mn-lines", "logjanuary",
   "logplanned", "gov-owned", "places"];
-var BOARD_LAYERS_OFF = ["logpast", "parcels", "parcels-arrowhead",
-  "parcels-stn", "assets", "treeheight"];
+var BOARD_LAYERS_OFF = ["logpast", "parcels-ownership", "assets", "treeheight"];
 /* Itasca Moraine inventory layers: on only in the ITM preset,
    off elsewhere so another chapter's board is not shown ITM
    adoption data as if it were theirs. */
@@ -1777,7 +1776,7 @@ var casingRegister = "paper";
 var trailCasingLayer = null, trailCoreLayer = null;
 var stretchCasingLayer = null, stretchLinesLayer = null;
 var gapCasingLayer = null, gapCoreLayer = null, gapsGroupRef = null;
-var accessLayerRef = null, roadsGroupRef = null, parcelsLayerRef = null;
+var accessLayerRef = null, roadsGroupRef = null, ownershipLayerRef = null;
 var ownershipDotsRef = null; /* low-zoom centroid dots, ownership */
 var timberLayerRefs = []; /* restyled on zoom: outline weight scales (Paul, Dec 14) */
 var printMode = false;
@@ -1792,7 +1791,7 @@ function applyCasings() {
 }
 
 /* Zoom-stepped restyles (§2.1–2.3 weights, §2.5 tick fade, §2.8
-   parcel gate via parcelStyle, §2.9/§2.10 band gates via the style
+   parcel gate via ownershipStyle, §2.9/§2.10 band gates via the style
    functions) plus the Places Z3 gate and the annotation pass. */
 function applyZoomStyles() {
   currentBand = zoomBand();
@@ -1804,7 +1803,7 @@ function applyZoomStyles() {
   if (roadsGroupRef) {
     roadsGroupRef.eachLayer(function (l) { l.setStyle(roadStyle); });
   }
-  if (parcelsLayerRef) parcelsLayerRef.setStyle(parcelStyle);
+  if (ownershipLayerRef) ownershipLayerRef.setStyle(ownershipStyle);
   if (ownershipDotsRef) {
     var dr = z <= 9 ? 6 : (z === 10 ? 4 : 0);
     ownershipDotsRef.eachLayer(function (l) {
@@ -2168,34 +2167,15 @@ function printAccessStyle(f, s) {
    crosses the parcel, dashed "3 3" = adjoining ring — same
    color, same fill. Same color in the NCT full viewer and the
    Leech Lake viewer (see docs/parcels-color-2026-11-25.md). */
-function parcelStyle(f) {
-  var crossed = f.properties.corridor === "crossed";
-  if (currentBand < 3) {
-    /* Faint at any zoom (Paul, Nov 19, 2026): thin outline, light
-       wash. Full style at Z3+. */
-    return {
-      color: "#0891b2",
-      weight: 1,
-      opacity: 0.4,
-      dashArray: crossed ? null : "3 3",
-      fillColor: "#22d3ee",
-      fillOpacity: 0.05,
-    };
-  }
-  return {
-    color: "#0891b2",
-    weight: 2,
-    dashArray: crossed ? null : "3 3",
-    fillColor: "#22d3ee",
-    fillOpacity: 0.10,
-  };
-}
 
 
-/* Arrowhead parcel ownership (Paul, Dec 16, 2026): ALL parcels
-   intersecting reroute polygon, colored by ownership class, dashed
-   heavy outline = trail crosses parcel, agreement unknown. Owner name
-   and mailing address published per Nov 10, 2026 ruling. */
+/* Parcel ownership, statewide (Paul, Dec 25, 2026): ONE layer —
+   parcels the Minnesota NCT crosses plus the adjoining ring,
+   plus the full Arrowhead reroute polygon set retained as a
+   planning area; colored by ownership class, dashed heavy
+   outline = trail crosses parcel, agreement unknown. Owner
+   name/address published per Nov 10, 2026 ruling. Replaces
+   the five old parcel layers; Driftless parcels removed. */
 var OWNERSHIP_STYLES = {
   "federal-usfs": ["#1d4ed8","#1e3a8a"], "federal-other": ["#3b82f6","#1e40af"],
   "state": ["#15803d","#166534"], "county-tax-forfeited": ["#a8a29e","#57534e"],
@@ -2215,20 +2195,30 @@ var OWNERSHIP_LABELS = {
 };
 function ownershipStyle(f){
   var c=OWNERSHIP_STYLES[f.properties.ownership_class]||OWNERSHIP_STYLES.unknown;
-  var crossed=f.properties.trail_miles>0;
+  var crossed=f.properties.status==="crossed"||f.properties.trail_miles>0;
+  if (currentBand < 3) {
+    /* Faint below Z3, same band gate as the old parcels layer
+       (Paul, Nov 19, 2026): a checked box still shows something
+       at corridor scale. */
+    return crossed?{color:c[1],weight:1.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.35}
+      :{color:c[1],weight:0.5,fillColor:c[0],fillOpacity:0.22};
+  }
   return crossed?{color:c[1],weight:2.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.85}
     :{color:c[1],weight:0.5,fillColor:c[0],fillOpacity:0.55};
 }
 function ownershipPopup(f){
   var p=f.properties;
-  return popKicker("Parcel ownership — Arrowhead reroute")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
+  var status = p.status==="crossed" ? "Trail crosses parcel — agreement unknown"
+    : p.status==="adjoining" ? "Adjoining parcel (one ring from a crossed parcel)"
+    : "In Arrowhead reroute polygon";
+  return popKicker("Parcel ownership")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
     ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
     ["Owner",p.owner],["Owner address",p.owner_address],
     ["County",p.county],["Acres",p.acres],
     ["Trail miles on parcel",p.trail_miles],
-    ["Status",p.trail_miles>0?"Trail on parcel — agreement unknown":"In reroute polygon"],
-    ["Source","MnGeo parcel compilation — public record"],
-  ]);
+    ["Status",status],
+    ["Source","MnGeo parcel compilation / Hubbard County — public record"],
+  ]) + popDataLink("parcels-ownership");
 }
 
 /* Government-owned lands (Paul, Nov 18, 2026): ownership-class
@@ -2722,127 +2712,6 @@ function trailPopup(f) {
   ]) + popDataLink("nct-all-minnesota");
 }
 
-/* Parcel land-class labels (Paul, Nov 17, 2026 — the county
-   assessor's raw codes are obtuse, so the popup shows plain
-   English with the county's own code in parentheses). PILT =
-   payment in lieu of taxes. DNR = Minnesota Department of
-   Natural Resources. ConCon = consolidated conservation area.
-   Only the wording is translated; the code stays visible so
-   nothing is lost. Unmapped codes show as-is. */
-var PARCEL_LAND_CLASS_LABELS = {
-  "Co Admin-TaxForf": "County-administered tax-forfeited land",
-  "983 Co Admin-TaxForf": "County-administered tax-forfeited land",
-  "5E STATE ACQUIRED - PILT": "State-acquired land, payment in lieu of taxes (PILT)",
-  "5E COUNTY ADMINISTERED - PILT": "County-administered land, payment in lieu of taxes (PILT)",
-  "Tax Forfeited County Administered/PILT": "County-administered tax-forfeited land (PILT)",
-  "5E STATE ADMINISTERED - PILT": "State-administered land, payment in lieu of taxes (PILT)",
-  "Non-Comm Seasonal Residential Recreational": "Non-commercial seasonal residential / recreational",
-  "30% DNR-RentPmt": "DNR rent-payment land, 30%",
-  "Srr": "Seasonal residential / recreational",
-  "125 Srr": "Seasonal residential / recreational",
-  "ForestParkRefuge": "Forest, park or refuge land",
-  "941 ForestParkRefuge": "Forest, park or refuge land",
-  "Res 1 Unit": "Residential, 1 unit",
-  "100 Res 1 Unit": "Residential, 1 unit",
-  "4C12 SEASONAL RESIDENTIAL RECREATION": "Seasonal residential / recreational (class 4c12)",
-  "1A/1B/4BB RESIDENTIAL SINGLE UNIT": "Residential single unit (classes 1a / 1b / 4bb)",
-  "State Admin Lands Outside ConCon Area/PILT": "State-administered land outside a consolidated conservation area (PILT)",
-  "State Acq Lands Outside ConCon Area/PILT": "State-acquired land outside a consolidated conservation area (PILT)",
-  "982 State Admin-DNR": "State-administered land (DNR)",
-  "942 Indian Resrv": "Indian reservation land",
-  "211 Rural Vacant Land": "Rural vacant land",
-  "2B/1B RURAL VACANT LAND": "Rural vacant land (classes 2b / 1b)",
-  "981 State Acquired": "State-acquired land",
-  "Ag Non-Productive Contiguous": "Agricultural, non-productive, contiguous",
-  "State Trust Lands in ConCon Area/PILT": "State trust land in a consolidated conservation area (PILT)",
-  "5E COUNTY-PUBLIC SERVICE-OTHER": "County public-service land, other",
-  "Non-Homestead Qualifying Single Res Unit": "Non-homestead qualifying single residential unit",
-  "InLieuTx Co D 8": "In lieu of taxes, county ditch 8",
-  "5E FORESTS,PARKS,WILDLIFE REFUGES": "Forests, parks and wildlife refuges",
-  /* Numeric assessor class codes (Nov 18, 2026 — Arrowhead parcels):
-     Itasca County's compiled records carry the bare numeric code
-     in useclass1, not the descriptive string the other counties
-     carry. Definitions are the Minnesota assessor class-code
-     system, from St. Louis County's published ClassCodeLegend
-     (the same statewide codes; Itasca's 33 codes are all listed
-     there). The label function appends "(county code: N)". */
-  "105": "Agricultural, non-contiguous",
-  "111": "Rural vacant land",
-  "112": "Managed forest land",
-  "151": "Non-commercial seasonal residential / recreational",
-  "200": "Residential, 2–3 units",
-  "201": "Residential, 1 unit",
-  "203": "Residential, 1–3 units (previously seasonal residential recreational)",
-  "204": "Non-homestead qualifying single residential unit",
-  "205": "Apartment (4 or more units)",
-  "211": "Unimproved residential land",
-  "215": "Manufactured home park",
-  "233": "Commercial (preferred)",
-  "234": "Industrial (preferred)",
-  "240": "Utility / pipeline land (non-preferred, county-assessed)",
-  "243": "Commercial (non-preferred)",
-  "244": "Industrial (non-preferred)",
-  "324": "Qualifying low-income rental housing, 4+ units",
-  "501": "Railroad",
-  "505": "Street or roadway",
-  "560": "Housing redevelopment authority property",
-  "650": "State-acquired land outside a consolidated conservation area (PILT)",
-  "660": "State-administered land outside a consolidated conservation area (PILT)",
-  "670": "Tax-forfeited land, county-administered (PILT)",
-  "671": "Tax-forfeited platted city lots (non-PILT)",
-  "710": "Public K–12 school",
-  "715": "Public hospital",
-  "720": "Public college",
-  "730": "Charitable institution",
-  "736": "Agricultural historical society",
-  "770": "County public service enterprise",
-  "771": "County public property, all other",
-  "775": "Municipal public service enterprise",
-  "776": "Municipal property, all other",
-};
-function parcelLandClassLabel(raw) {
-  if (raw == null) return null;
-  if (raw === "None") return "No classification listed";
-  var label = PARCEL_LAND_CLASS_LABELS[raw];
-  if (!label) return raw;
-  return label + " (county code: " + raw + ")";
-}
-
-function parcelPopup(f) {
-  var p = f.properties;
-  return popKicker("Parcel") + "<h3>Parcel " + (esc(p.parcel_id) || "—") + "</h3>" + kvTable([
-    ["County", p.county],
-    ["Land class", parcelLandClassLabel(p.land_class)],
-    ["Acres", p.acres],
-    ["Owner", p.owner],
-    ["Owner address", p.owner_address],
-    ["Source", "County parcel records — public record"],
-  ]) + popDataLink("parcels");
-}
-
-/* Driftless parcels (Paul, Nov 16, 2026): Iowa County (WI)
-   parcels within a half mile of the built Driftless Trail,
-   from the Wisconsin Statewide Parcel Map Database V12 (2026).
-   Same fence as the Minnesota parcels — published county
-   records only; the service's value/tax fields and the
-   owner's mailing address are never pulled. The buffer crosses
-   the Wisconsin River county line, so a few parcels are Sauk
-   County; the popup names the parcel's own county. */
-function driftlessParcelPopup(f) {
-  var p = f.properties;
-  var owner = [p.OWNERNME1, p.OWNERNME2].filter(function (x) {
-    return x;
-  }).join(" / ");
-  return popKicker("Parcel — Driftless") + "<h3>Parcel " + (esc(p.PARCELID) || "—") + "</h3>" + kvTable([
-    ["County", p.county],
-    ["Acres", p.GISACRES],
-    ["Owner", owner || null],
-    ["Site address", p.SITEADRESS],
-    ["Parcel ID", p.TAXPARCELID],
-    ["Source", "Wisconsin Statewide Parcel Map Database V12 " +
-      "(2026) — public record"],
-  ]) + popDataLink("parcels-driftless");
-}
 
 /* Leech Lake Reservation: name the nation and the source, give the
    trail fact that makes the layer worth switching on, and carry
@@ -8030,92 +7899,24 @@ var LAYERS = [
     },
   },
   {
-    /* Parcels re-enabled Nov 10, 2026 (evening, Paul): the layer
-       is back in the panel, OFF by default, and LAZY — nothing
-       fetches data/parcels.geojson until the box is first checked
-       (ensureLayer is only called from the toggle handler or a
-       #layers=parcels hash, never at startup). */
-    id: "parcels", label: "Parcels",
-    file: "data/parcels.geojson", onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      var layer = L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) { bindPop(l, parcelPopup(f)); },
-      });
-      parcelsLayerRef = layer;
-      return layer;
-    },
-  },
-  {
-    /* Parcels — Driftless area (Paul, Nov 16, 2026): Iowa
-       County (WI) parcels within a half mile of the built
-       Driftless Trail, pulled by scripts/pull-driftless-
-       parcels.py from the Wisconsin Statewide Parcel Map
-       Database V12 (2026) — 261 parcels (253 Iowa County,
-       8 Sauk County; the half-mile buffer crosses the
-       Wisconsin River county line). Same fence as the
-       Minnesota parcels: published county records only —
-       owner name, parcel id, acres and site address as
-       published; the value/tax fields and the owner's mailing
-       address are never pulled. No planned-corridor parcels:
-       the planned route has no published geometry, so no
-       planned corridor is definable. OFF by default and LAZY.
-       The parcels all render as the corridor-ring style
-       (parcelStyle's "adjoining" treatment — none is tagged
-       "crossed"). */
-    id: "parcels-driftless", label: "Parcels — Driftless area (Iowa Co., WI)",
-    file: "data/parcels-driftless.geojson",
-    onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      return L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) {
-          bindPop(l, driftlessParcelPopup(f));
-        },
-      });
-    },
-  },
-  {
-    /* Parcels — Arrowhead (Paul, Nov 19, 2026): the whole-
-       polygon set — every compiled parcel intersecting the
-       2004 corridor polygon (44,708 working, 44,649 published
-       after simplification), pulled by
-       scripts/pull_parcels_arrowhead_polygon.py from the same
-       MnGeo compilation as the chapter parcels (Itasca, St.
-       Louis, Lake, Aitkin and Cass Counties, all opt-in; Cook
-       County is not crossed by the corridor). Same fence as the
-       chapter parcels: published county records only, owner
-       name + mailing address as published (chapter ruling Nov
-       10, 2026), taxpayer fields never carried. The reroute
-       polygon contains ALL parcels shown. OFF by
-       default and LAZY like parcels. */
-    id: "parcels-arrowhead", label: "Parcels — Arrowhead",
-    title: "Parcels in the Arrowhead reroute corridor (whole polygon)",
-    file: "data/parcels-arrowhead.geojson",
-    onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      return L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) { bindPop(l, parcelPopup(f)); },
-      });
-    },
-  },
-  {
-    id: "parcels-arrowhead-ownership",
-    label: "Parcels — Arrowhead ownership",
-    title: "All reroute-polygon parcels by ownership class; dashed = trail crosses, agreement unknown; owner name/address published (Nov 10 ruling)",
-    file: "data/parcels-arrowhead-ownership.geojson",
+    /* Parcels — ownership (Paul, Dec 25, 2026): ONE statewide
+       layer replacing Parcels / Driftless / Arrowhead /
+       Arrowhead ownership / Star of the North. Crossed +
+       adjoining parcels along the whole Minnesota NCT, plus
+       the full Arrowhead reroute polygon set, colored by
+       ownership class (scripts/
+       build_parcels_ownership_statewide.py). OFF by default
+       and LAZY — nothing fetches until first checked. */
+    id: "parcels-ownership",
+    label: "Parcels — ownership",
+    title: "Crossed + adjoining parcels statewide and the Arrowhead reroute polygon, by ownership class; dashed = trail crosses, agreement unknown; owner name/address published (Nov 10 ruling)",
+    file: "data/parcels-ownership.geojson",
     onByDefault: false, group: "Land ownership",
     swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
     build: function (gj) {
       var polys = L.geoJSON(gj, { renderer: canvasFor(), style: ownershipStyle,
         onEachFeature: function (f, l) { bindPop(l, ownershipPopup(f)); } });
+      ownershipLayerRef = polys;
       /* At corridor zoom most crossed parcels are a few pixels;
          a class-colored centroid dot (bbox centre) keeps the
          classification readable until zoom 11, where the parcel
@@ -8138,39 +7939,6 @@ var LAYERS = [
           if (l.bringToFront) l.bringToFront(); });
       };
       return group;
-    },
-  },
-  {
-    /* Parcels — Star of the North (Paul, Nov 18, 2026):
-       parcels along the Star of the North chapter's trail
-       (MN-84 to MN-6 NE of Remer), same treatment as the
-       Arrowhead corridor parcels: the parcels the foot trail
-       crosses (36), plus the adjoining ring one parcel deep
-       (298), pulled by scripts/pull_parcels_stn.py from the
-       same MnGeo compilation as the chapter parcels (Cass
-       County only — the line crosses no other county; Cass is
-       opt-in). Same fence as the chapter parcels: published
-       county records only, owner name + mailing address as
-       published (chapter ruling Nov 10, 2026), taxpayer fields
-       never carried. There is NO reroute polygon for Star of
-       the North, so the polygon rule does not apply — but the
-       underlying principle does: no parcels are drawn along
-       the 3 on-road connectors (0.74 mi); selection ran on the
-       foot path only (25.93 mi). The 3.87 mi of footpath west
-       of MN-84 is Itasca Moraine's and is already covered by
-       the chapter parcels, so it is not drawn twice here.
-       OFF by default and LAZY like parcels. */
-    id: "parcels-stn", label: "Parcels — Star of the North",
-    title: "Parcels along the Star of the North trail (MN-84 to MN-6, foot trail only)",
-    file: "data/parcels-stn.geojson",
-    onByDefault: false, group: "Land ownership",
-    swatch: { kind: "fill", color: "#22d3ee", border: "#0891b2" },
-    build: function (gj) {
-      return L.geoJSON(gj, {
-        renderer: canvasFor(),
-        style: parcelStyle,
-        onEachFeature: function (f, l) { bindPop(l, parcelPopup(f)); },
-      });
     },
   },
   {
@@ -11143,7 +10911,7 @@ function applyChapterPreset(code, fit) {
   BOARD_LAYERS_OFF.forEach(function (id) { setLayerOn(id, false); });
   /* Parcels stay off, but their toggle is revealed so a board
      member can turn the owner-name layer on deliberately. */
-  revealToggle(layerById("parcels"));
+  revealToggle(layerById("parcels-ownership"));
   if (preset.code !== "itm") {
     ITM_ONLY_LAYERS.forEach(function (id) { setLayerOn(id, false); });
   }
@@ -11153,6 +10921,14 @@ function applyChapterPreset(code, fit) {
   if (fit) {
     try { map.fitBounds(preset.bounds, { padding: [24, 24] }); }
     catch (e) {}
+  }
+  var cpBody = document.getElementById("chapter-presets-body");
+  if (cpBody && cpBody.classList.contains("collapsed")) {
+    cpBody.classList.remove("collapsed");
+    var cpBtn = document.getElementById("chapter-presets-expand");
+    if (cpBtn) { cpBtn.textContent = "\u25be";
+      cpBtn.setAttribute("aria-expanded", "true");
+      cpBtn.title = "Hide Center on chapter"; }
   }
   var btns = document.querySelectorAll("#chapter-presets button");
   for (var i = 0; i < btns.length; i++) {
@@ -11175,7 +10951,7 @@ function applyChapterPreset(code, fit) {
         " Chainage here is derived miles from the chapter's " +
         "west end, not NCTA mileage." : "") +
       (preset.code === "arw" ?
-        " Arrowhead ownership parcels are ON and colored " +
+        " Ownership parcels are ON and colored " +
         "by class; government-owned and timber washes are OFF " +
         "in this preset so the parcels read at corridor zoom." : "") +
       (preset.note ? " " + preset.note : "");
@@ -11205,6 +10981,20 @@ function applyChapterPreset(code, fit) {
 (function buildChapterPresets() {
   var host = document.getElementById("chapter-presets");
   if (!host) return;
+  /* Center on chapter pull-down (Paul, Dec 25, 2026): same
+     whole-row disclosure as the layer groups; pills keep their
+     exact one-click board behavior inside. */
+  var head = document.getElementById("chapter-presets-head");
+  var body = document.getElementById("chapter-presets-body");
+  var btn = document.getElementById("chapter-presets-expand");
+  if (head && body && btn) {
+    head.addEventListener("click", function () {
+      var collapsed = body.classList.toggle("collapsed");
+      btn.textContent = collapsed ? "\u25b8" : "\u25be";
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      btn.title = (collapsed ? "Show " : "Hide ") + "Center on chapter";
+    });
+  }
   CHAPTER_PRESETS.forEach(function (preset) {
     var b = document.createElement("button");
     b.type = "button";
@@ -11253,11 +11043,20 @@ var requestedView = null;
      is left exactly as the panel built it, so old links restore
      the same view they always did. */
   var m = /layers=([a-z,\-]+)/.exec(hash);
+  /* Old parcel layer ids (pre Dec 25, 2026) map to the single
+     statewide ownership layer; Driftless has no successor. */
+  var LAYER_ALIASES = { "parcels": "parcels-ownership",
+    "parcels-arrowhead": "parcels-ownership",
+    "parcels-arrowhead-ownership": "parcels-ownership",
+    "parcels-stn": "parcels-ownership" };
   var wanted = [], unwanted = [];
   if (m) {
     m[1].split(",").forEach(function (tok) {
-      if (tok.charAt(0) === "-") unwanted.push(tok.slice(1));
-      else if (tok) wanted.push(tok);
+      var neg = tok.charAt(0) === "-";
+      var id = neg ? tok.slice(1) : tok;
+      if (LAYER_ALIASES[id]) id = LAYER_ALIASES[id];
+      if (neg) unwanted.push(id);
+      else if (id) wanted.push(id);
     });
     LAYERS.forEach(function (def) {
       if (def.enabled === false || !def.box) return;
@@ -11502,12 +11301,9 @@ function assertDrawOrder() {
        NCT tread; "atv", "ohm", "snow", "sht", "brt", "driftless",
        "near-brt-sht" and "bwca-portages" sit between the sheet
        outlines and the Minnesota line, under the NCT tread.
-       "parcels-driftless" sits with "parcels", directly after
-       it, in the land-ownership fills. Nov 18, 2026: "parcels-
-       arrowhead" sits with "parcels" directly after
-       "parcels-driftless"; "parcels-stn" sits directly after
-       "parcels-arrowhead"; "gov-owned" sits directly after
-       "parcels-stn"; "roadwalk" sits directly over "trail" (the
+       "parcels-ownership" (Dec 25, 2026, the single statewide
+       parcel layer) sits in the land-ownership fills, directly
+       before "gov-owned"; "roadwalk" sits directly over "trail" (the
        on-road highlight over the tread); "trail-stn" sits directly
        after "trail" (Nov 19, 2026: the Star of the North chapter
        line, drawn like the chapter line over the state line);
@@ -11529,8 +11325,8 @@ function assertDrawOrder() {
        land layers
        (foresthealth, invasives, chippewa-plan) sit with the
        other "The land" fills, after easements, before access. */
-    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels", "parcels-driftless", "parcels-arrowhead", "parcels-stn", "gov-owned", "logfim",
-     "logpast", "logplanned", "logjanuary", "parcels-arrowhead-ownership", "easements", "wetlands-nwi", "foresthealth",
+    ["reroute-arrowhead", "leechlake", "whiteearth", "parcels-ownership", "gov-owned", "logfim",
+     "logpast", "logplanned", "logjanuary", "easements", "wetlands-nwi", "foresthealth",
      "invasives", "chippewa-plan", "fireincidents", "access",
      "roads", "nctasheets",
      "dnr-waboose", "dnr-burntside-bear-island", "dnr-grand-portage-sf",
@@ -11633,18 +11429,11 @@ function legendHtml() {
        Object.keys(ACCESS_STYLES).forEach(...)
        add("", "<strong>Roads</strong>");
        ["A", "B", "C", "F"].forEach(...) */
-  add("", "<strong>Parcels</strong>");
-  add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
-    "Parcel the trail crosses");
-  add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
-    "Adjoining parcel (corridor ring)");
-  add("<span class='swatch fill' style='background:#22d3ee;border:2px solid #0891b2'></span>",
-    "Driftless parcel (Iowa Co., WI — half-mile corridor)");
-  add("", "<strong id='legend-ownership'>Arrowhead parcel ownership — reroute polygon</strong>");
+  add("", "<strong id='legend-ownership'>Parcels — ownership (statewide)</strong>");
   Object.keys(OWNERSHIP_STYLES).forEach(function(k){
     add("<span class='swatch fill' style='background:"+OWNERSHIP_STYLES[k][0]+";border:2px dashed "+OWNERSHIP_STYLES[k][1]+"'></span>", OWNERSHIP_LABELS[k]);
   });
-  add("", "Fill = every parcel in reroute polygon. Dashed heavy outline = trail crosses parcel, agreement unknown. Owner name/address published (Nov 10 ruling); classified via county joins, residual Unknown unsurveyed/no record.");
+  add("", "Fill = ownership class. Dashed heavy outline = trail crosses parcel, agreement unknown; plain fill = adjoining ring, or Arrowhead reroute polygon. Owner name/address published (Nov 10 ruling); residual Unknown unsurveyed/no record.");
   add("", "<strong>Government-owned lands</strong>");
   add("<span class='swatch fill' style='background:#1d4ed8'></span>",
     "Federal — National Forest / National Wildlife Refuge / other");

@@ -3454,3 +3454,24 @@ crossed by NCTA ARW line east of Hwy 6, classified by ownership
 class; owner names withheld from public output. Script:
 scripts/build_parcel_ownership_arrowhead.py. Itasca County owner
 field blank in compilation -> Unknown class.
+
+
+## Statewide parcel ownership layer (Dec 25, 2026, Paul)
+
+One layer `parcels-ownership` (`site/data/parcels-ownership.geojson`)
+replaces Parcels / Parcels — Driftless / Parcels — Arrowhead /
+Parcels — Arrowhead ownership / Parcels — Star of the North;
+Driftless parcels removed entirely. Crossed (trail line crosses/
+touches, ≤1 m) + adjoining ring (boundary ≤3 m of a crossed
+parcel) along the whole Minnesota NCT line, plus the full
+Arrowhead reroute polygon set retained as a planning area,
+deduped. Colored by ownership class (classify() from the Dec 16
+Arrowhead build); dashed heavy outline = trail crosses, agreement
+unknown. Sources: MnGeo parcel compilation (opt-in counties) +
+Hubbard County Tax Parcels (Hubbard not in compilation). Owner
+name/address published per Paul's Nov 10, 2026 ruling, reconfirmed
+Dec 25. Build: `scripts/build_parcels_ownership_statewide.py`;
+counts by status/class/county in
+`site/data/parcels-ownership-summary.json`. Old `#layers=` ids
+parcels / parcels-arrowhead / parcels-arrowhead-ownership /
+parcels-stn alias to parcels-ownership in app.js.

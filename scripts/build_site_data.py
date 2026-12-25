@@ -656,27 +656,9 @@ LAYERS = [
     # scripts/pull_minnesota_line.py (state == 'MN').
     ("data/segments/official-line-minnesota.geojson",
      "site/data/trail-minnesota.geojson", "trail", TRAIL_KEEP),
-    ("data/parcels/parcels-corridor.geojson",
-     "site/data/parcels.geojson", "parcels", map_parcel),
-    # Arrowhead reroute corridor parcels (Paul, Nov 19, 2026:
-    # whole-polygon set — every compiled parcel intersecting
-    # the 2004 corridor polygon; source is
-    # scripts/pull_parcels_arrowhead_polygon.py, 44,708 parcels.
-    # Supersedes the Nov 18 corridor set (crossed + one adjoining
-    # ring along the in-polygon foot trail, 347 parcels), whose
-    # working file is kept at data/parcels/parcels-arrowhead.geojson.)
-    ("data/parcels/parcels-arrowhead-polygon.geojson",
-     "site/data/parcels-arrowhead.geojson", "parcels_arrowhead",
-     map_arrowhead_parcel),
-    # Star of the North trail parcels (Paul, Nov 18, 2026):
-    # same mapping as the chapter parcels (map_parcel: Cass
-    # records carry owner_name and acres_deed); source is
-    # scripts/pull_parcels_stn.py (foot trail only, crossed +
-    # one adjoining ring; no parcels along the on-road
-    # connectors).
-    ("data/parcels/parcels-stn.geojson",
-     "site/data/parcels-stn.geojson", "parcels",
-     map_parcel),
+    # Parcels: ONE statewide ownership layer since Dec 25, 2026
+    # (site/data/parcels-ownership.geojson, built by
+    # scripts/build_parcels_ownership_statewide.py — not here).
     # access + roads are built by build_corridor_layers() below
     # (corridor clip C1-C4; state forest roads land in the roads
     # output as class F) — they are not plain whitelist copies.
