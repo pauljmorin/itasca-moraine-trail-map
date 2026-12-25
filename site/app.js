@@ -10062,7 +10062,6 @@ var LAYERS = [
     build: function (gj) {
       var group = L.layerGroup();
       gj.features.forEach(function (f) {
-        if (!(f.properties.trail_miles>0)) return;
         var p = f.properties;
         /* The frame's true lat/lon quad rides the feature
            geometry: ring order BL, BR, TR, TL in [lon, lat].
