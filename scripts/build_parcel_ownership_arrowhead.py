@@ -158,7 +158,10 @@ for i,(f,g) in enumerate(zip(feats,geoms)):
       "ownership_class":cls,"acres":acres,
       "trail_miles":round(coords_len,3) if is_crossed else 0,
       "status":"trail-on-parcel-agreement-unknown" if is_crossed else "in-reroute-polygon"}
-    geom=mapping(g.simplify(0.00005 if is_crossed else 0.001,preserve_topology=True))
+    # 0.00005 deg (~5.5 m) for ALL parcels: the old 0.001 (~111 m)
+    # non-crossed tolerance collapsed 26k reroute parcels to literal
+    # triangles (Paul's Wolf Lake screenshot, Dec 25 2026).
+    geom=mapping(g.simplify(0.00005,preserve_topology=True))
     def rnd(c):
         if isinstance(c,(list,tuple)):
             if c and isinstance(c[0],(int,float)): return [round(c[0],5),round(c[1],5)]

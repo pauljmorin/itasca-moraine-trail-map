@@ -276,11 +276,17 @@ def main():
         statewide_keys[(p.get("county"), p.get("parcel_id"))] = f
     for i in sorted(adjoining_idx):
         p, g = candidates[i]
-        f = feature(p, g, "adjoining", 0, 0.0002)
+        # 0.00005 (~5.5 m), not 0.0002: 22 m simplification made
+        # adjoining parcels triangular (Dec 25 2026 repair).
+        f = feature(p, g, "adjoining", 0, 0.00005)
         out.append(f)
         statewide_keys.setdefault((p.get("county"), p.get("parcel_id")), f)
 
-    # Arrowhead polygon retained, deduped against statewide set
+    # Arrowhead polygon retained, deduped against statewide set.
+    # WARNING: retained geometry must be simplified at <=0.00005 deg.
+    # The Dec 16 file used 0.001 for non-crossed parcels and 26k
+    # reroute parcels rendered as triangles; repaired Dec 25 2026 by
+    # scripts/repair_parcel_geometry.py (fresh source geometry).
     arrow = json.load(open(BASE / "parcels-arrowhead-ownership.geojson"))
     n_arrow_added = n_arrow_merged = 0
     for f in arrow["features"]:
