@@ -1,4 +1,36 @@
 {
  "type": "FeatureCollection",
- "features": []
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -94.416032,
+      47.005807
+     ],
+     [
+      -94.411526,
+      47.005309
+     ],
+     [
+      -94.404874,
+      47.005134
+     ]
+    ]
+   },
+   "properties": {
+    "id": "7315dc45-34c4-4c0c-8eb4-96afa0730294",
+    "name": "g",
+    "author": "",
+    "layer": "paul-test",
+    "created": "2026-12-25",
+    "updated": "2026-12-25",
+    "source": "drawn",
+    "notes": "",
+    "rev": 1
+   }
+  }
+ ]
 }
