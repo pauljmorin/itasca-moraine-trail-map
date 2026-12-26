@@ -2020,6 +2020,62 @@ function applySheetImageGate() {
 }
 map.on("zoomend", applySheetImageGate);
 
+/* Matt's sheets blend (Paul, Dec 25, 2026 — "blend the lidar
+   with Matts map"): the sheet images live in their own pane
+   (nctaSheetsPane, z 260: above the basemap tiles at 200 and
+   the NISAR strip at 250, below every vector overlay at 400),
+   so the pane can carry a CSS mix-blend-mode without touching
+   the trail lines, parcels or labels above it. Two controls
+   under the layer toggle (panelExtra on the nctasheets def,
+   shown only while the layer is on): an opacity slider and a
+   Multiply checkbox. Multiply is the lidar blend proper — the
+   sheets' near-white paper drops out and the printed linework
+   darkens over the hillshade; opacity alone fades the whole
+   sheet, paper included, over any basemap. Defaults are the
+   pre-existing look exactly (opacity 0.92, normal), so nothing
+   changes until Paul dials it. State rides the share hash as
+   blend=NN or blend=NNm (NN = opacity percent, m = multiply),
+   written only when it differs from the default. */
+var sheetBlend = { opacity: 0.92, multiply: false };
+var sheetBlendRow = null;
+var sheetBlendSlider = null;
+var sheetBlendVal = null;
+var sheetBlendMultiply = null;
+function applySheetBlend() {
+  var pane = map.getPane("nctaSheetsPane");
+  if (pane) {
+    pane.style.mixBlendMode = sheetBlend.multiply ?
+      "multiply" : "normal";
+  }
+  sheetImages.forEach(function (img) {
+    if (img._nctaSheet) img.setOpacity(sheetBlend.opacity);
+  });
+}
+/* The blend controls show only while Matt's sheets are on —
+   no panel clutter when the layer is off. Called from the
+   toggle change handler, setLayerOn, setView and applyHash,
+   since hash/preset paths set box.checked without firing
+   change. */
+function syncSheetBlendRow() {
+  if (!sheetBlendRow) return;
+  var def = (typeof LAYERS !== "undefined") ?
+    layerById("nctasheets") : null;
+  sheetBlendRow.hidden = !(def && def.box && def.box.checked);
+}
+function syncSheetBlendControls() {
+  if (sheetBlendSlider) {
+    sheetBlendSlider.value =
+      String(Math.round(sheetBlend.opacity * 100));
+  }
+  if (sheetBlendVal) {
+    sheetBlendVal.textContent =
+      Math.round(sheetBlend.opacity * 100) + "%";
+  }
+  if (sheetBlendMultiply) {
+    sheetBlendMultiply.checked = !!sheetBlend.multiply;
+  }
+}
+
 /* Heavy vector layers draw on CANVAS, not SVG: parcels (1,038
    features), roads (5,902) and access lines (3,670) as thousands of
    DOM paths made layer toggles visibly slow, while a canvas redraws
@@ -9823,11 +9879,22 @@ var LAYERS = [
        faintly present at sheet seams. */
     id: "nctasheets", label: "Matt's NCTA map sheets",
     title: "The North Country Trail Association's printed " +
-      "Minnesota map sheets (MN-001 to MN-104), laid over the map",
+      "Minnesota map sheets (MN-001 to MN-104), laid over the map. " +
+      "Blend controls under the toggle (opacity + Multiply) mix " +
+      "the sheets with the basemap — Multiply over Bare Earth MN " +
+      "LiDAR drops the paper out and leaves the printed linework " +
+      "on the hillshade.",
     file: "data/ncta-sheets.geojson", onByDefault: false,
     group: "The trail",
     swatch: { kind: "fill", color: "#fdf6d8", border: "#8a6d1a" },
     build: function (gj) {
+      /* Dedicated pane so the blend controls (opacity slider +
+         Multiply, panelExtra below) restyle only Matt's sheet
+         images — see sheetBlend above. */
+      if (!map.getPane("nctaSheetsPane")) {
+        map.createPane("nctaSheetsPane").style.zIndex = 260;
+      }
+      applySheetBlend();
       var group = L.layerGroup();
       gj.features.forEach(function (f) {
         var p = f.properties;
@@ -9843,8 +9910,10 @@ var LAYERS = [
           L.latLng(quad[3][1], quad[3][0]),
           L.latLng(quad[2][1], quad[2][0]),
           L.latLng(quad[0][1], quad[0][0]), {
-            opacity: 0.92, interactive: false,
+            opacity: sheetBlend.opacity, interactive: false,
+            pane: "nctaSheetsPane",
           });
+        img._nctaSheet = true;
         img._sheetGroup = group;
         sheetImages.push(img);
         if (map.getZoom() >= 11) group.addLayer(img);
@@ -9882,6 +9951,68 @@ var LAYERS = [
         if (map.getZoom() >= 11) group.addLayer(lab);
       });
       return group;
+    },
+    panelExtra: function (label) {
+      /* Blend controls (Paul, Dec 25, 2026): opacity slider +
+         Multiply checkbox under the toggle, visible only while
+         the layer is on (syncSheetBlendRow). Same land-extra /
+         opacity styling as the Tree height strength slider.
+         Both apply live; the choice rides the share hash
+         (blend=NN[m]) so a copied link opens blended the same
+         way. */
+      var wrap = document.createElement("div");
+      wrap.className = "land-extra sheet-blend";
+      wrap.id = "ncta-sheet-blend";
+      var op = document.createElement("div");
+      op.className = "opacity";
+      var opLabel = document.createElement("span");
+      opLabel.textContent = "Blend";
+      op.appendChild(opLabel);
+      var slider = document.createElement("input");
+      slider.type = "range";
+      slider.min = "5"; slider.max = "100"; slider.step = "1";
+      slider.id = "ncta-sheet-opacity";
+      slider.setAttribute("aria-label",
+        "Matt's NCTA map sheets opacity");
+      slider.title = "Sheet opacity over the basemap. " +
+        "Lower lets more of the basemap (e.g. the LiDAR " +
+        "hillshade) show through the sheets.";
+      op.appendChild(slider);
+      var opVal = document.createElement("span");
+      opVal.className = "opacity-val";
+      op.appendChild(opVal);
+      slider.addEventListener("input", function () {
+        sheetBlend.opacity = slider.value / 100;
+        opVal.textContent = slider.value + "%";
+        applySheetBlend();
+        writeShareHash();
+      });
+      wrap.appendChild(op);
+      var mrow = document.createElement("label");
+      mrow.className = "sheet-blend-multiply";
+      var mbox = document.createElement("input");
+      mbox.type = "checkbox";
+      mbox.id = "ncta-sheet-multiply";
+      mrow.appendChild(mbox);
+      mrow.appendChild(document.createTextNode(
+        "Multiply (paper drops out)"));
+      mrow.title = "Multiply the sheets with the basemap: " +
+        "the near-white paper disappears and the printed " +
+        "linework darkens over what is beneath — the LiDAR " +
+        "hillshade blend. Uncheck for a plain overlay.";
+      mbox.addEventListener("change", function () {
+        sheetBlend.multiply = mbox.checked;
+        applySheetBlend();
+        writeShareHash();
+      });
+      wrap.appendChild(mrow);
+      label.parentNode.insertBefore(wrap, label.nextSibling);
+      sheetBlendRow = wrap;
+      sheetBlendSlider = slider;
+      sheetBlendVal = opVal;
+      sheetBlendMultiply = mbox;
+      syncSheetBlendControls();
+      syncSheetBlendRow();
     },
   },
   {
@@ -10556,6 +10687,7 @@ function setView(view) {
       if (def.layer) map.removeLayer(def.layer);
     }
   });
+  syncSheetBlendRow();
   var sw = document.getElementById("view-switch");
   if (sw) {
     var btns = sw.querySelectorAll("button");
@@ -10611,6 +10743,7 @@ function setView(view) {
      layers=id,-id,...        EVERY layer toggle (id = on, -id = off)
      types=CP,SG,-BW,...      EVERY asset-type toggle, same convention
      places=Parking,POI,...   EVERY NCTA Places kind toggle, same convention
+     blend=NN[m]              Matt's sheets blend: opacity %, m=multiply
    The writer always records the FULL state, so a link is exact
    and self-contained. The reader (applyHash) is delta-tolerant:
    an old link that lists only some layers still works — listed
@@ -10674,6 +10807,14 @@ function writeShareHash() {
     if (!placesKindOn[t[0]]) placeParts.push("-" + t[0]);
   });
   if (placeParts.length) parts.push("places=" + placeParts.join(","));
+  /* Matt's sheets blend (Dec 25, 2026): blend=NN[m], NN =
+     opacity percent, m = multiply. Written only off-default
+     (92% normal), like base=/layers=. */
+  if (sheetBlend.multiply ||
+      Math.round(sheetBlend.opacity * 100) !== 92) {
+    parts.push("blend=" + Math.round(sheetBlend.opacity * 100) +
+      (sheetBlend.multiply ? "m" : ""));
+  }
   history.replaceState(null, "", "#" + parts.join("&"));
 }
 
@@ -10726,6 +10867,7 @@ LAYERS.forEach(function (def) {
     else if (def.layer) { map.removeLayer(def.layer); }
     showImageryDate(); /* the corner chip lists live-layer dates too */
     if (def.id === "treeheight") updatePresentKey();
+    syncSheetBlendRow(); /* blend controls ride the sheets toggle */
     /* No cross-toggle mirroring: Adoption segment ends are
        controlled only by their own checkbox (Nov 11, 2026). */
     writeShareHash(); /* a layer change is a new shareable view */
@@ -10926,6 +11068,7 @@ function setLayerOn(id, on) {
   def.box.checked = !!on;
   if (on) { ensureLayer(def, false); revealToggle(def); }
   else if (def.layer) { map.removeLayer(def.layer); }
+  syncSheetBlendRow();
 }
 function applyChapterPreset(code, fit) {
   var preset = chapterPreset(code);
@@ -11168,6 +11311,18 @@ var requestedView = null;
   /* The link is applied: the live writer may now record state
      without clobbering it. Normalize the hash to the full
      canonical form so Copy link works before any interaction. */
+  /* Matt's sheets blend (Dec 25, 2026): blend=NN[m]. Applied
+     to state, controls and any already-built sheet images;
+     the build reads sheetBlend for sheets not yet built. */
+  var blm = /blend=(\d{1,3})(m)?(?:&|$)/.exec(hash);
+  if (blm) {
+    sheetBlend.opacity =
+      Math.min(100, Math.max(5, parseInt(blm[1], 10))) / 100;
+    sheetBlend.multiply = !!blm[2];
+    syncSheetBlendControls();
+    applySheetBlend();
+  }
+  syncSheetBlendRow(); /* the link may have switched the sheets */
   syncCampingBox(); /* the link may have switched Camping */
   syncAlertsBox(); /* the link may have switched Trail alerts */
   shareHashReady = true;

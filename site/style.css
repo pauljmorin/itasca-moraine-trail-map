@@ -2569,6 +2569,15 @@ body.base-white .leaflet-container { background: #ffffff; }
   text-align: right;
   color: var(--ink-soft);
 }
+/* Matt's sheets blend controls (Dec 25, 2026): indented under
+   the layer toggle like the NISAR blend checkbox; the row is
+   hidden while the layer is off (syncSheetBlendRow). */
+.sheet-blend { padding: 2px 4px 6px 24px; }
+.sheet-blend[hidden] { display: none; }
+#layer-toggles label.sheet-blend-multiply {
+  padding: 3px 0 0;
+  font-size: 0.85rem;
+}
 .land-extra .key { margin-top: 6px; }
 .land-extra .key .strip {
   height: 10px;
