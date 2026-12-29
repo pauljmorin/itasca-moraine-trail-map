@@ -369,6 +369,13 @@ pulled.
   foot-trail ring, not via the bike path). Same privacy rule as
   the chapter parcels: owner name + mailing address as published
   (chapter ruling Nov 10, 2026), taxpayer fields never carried.
+
+**Update 2026-12-29 (Paul):** taxpayer-of-record fields ARE carried
+and shown, complete with owner, addresses, EMV, tax, last sale and
+legal description — the Nov 10 taxpayer-drop rule above is superseded.
+Live layer is the statewide parcels-ownership set; enriched by
+`scripts/enrich_parcels_ownership.py`. Mount Itasca parcel
+88-031-3301 taxpayer = City of Coleraine.
   **Itasca County's compiled records carry no `owner_name` and no
   `own_add_*`** (and no `acres_poly` / `acres_deed`), so the
   published Arrowhead parcels show parcel ID, county, land class

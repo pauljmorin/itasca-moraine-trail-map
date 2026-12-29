@@ -2262,19 +2262,54 @@ function ownershipStyle(f){
   return crossed?{color:c[1],weight:2.5,dashArray:"6 3",fillColor:c[0],fillOpacity:0.85}
     :{color:c[1],weight:0.5,fillColor:c[0],fillOpacity:0.55};
 }
+var COUNTY_PARCEL_VIEWER = {
+  "Itasca": "https://experience.arcgis.com/experience/05678d7a05d24cea82485bad6c8ff36a",
+  "St. Louis": "https://www.stlouiscountymn.gov/departments-a-z/economic-community-development/enterprise-gis/county-land-explorer",
+  "Lake": "https://experience.arcgis.com/experience/10688a627618414fa96159e8f70cba3c",
+  "Cass": "https://cassweb.casscountymn.gov/link/WAB/",
+  "Aitkin": "https://gisweb.co.aitkin.mn.us/link/wab/",
+  "Hubbard": "https://hubbardcounty.maps.arcgis.com/apps/webappviewer/index.html?id=405588666bba4397982b98b3fd382f62",
+  "Becker": "https://gis-server.co.becker.mn.us/link/jsfe/index.aspx",
+  "Clearwater": "https://map.co.clearwater.mn.us/link/jsfe/"
+};
+function money(v){ return v ? "$"+Number(v).toLocaleString("en-US") : null; }
 function ownershipPopup(f){
   var p=f.properties;
   var status = p.status==="crossed" ? "Trail crosses parcel — agreement unknown"
     : p.status==="adjoining" ? "Adjoining parcel (one ring from a crossed parcel, or fronting the trail across a road right-of-way)"
     : "In Arrowhead reroute polygon";
-  return popKicker("Parcel ownership")+"<h3>Parcel "+(esc(p.parcel_id)||"—")+"</h3>"+kvTable([
+  var viewer = COUNTY_PARCEL_VIEWER[p.county];
+  var pid = esc(p.parcel_id) || "—";
+  var title = viewer && p.parcel_id
+    ? "<a href=\""+viewer+"\" target=\"_blank\" rel=\"noopener\" title=\"Open "+esc(p.county)+" County parcel viewer — search this PIN\">"+pid+"</a>"
+    : pid;
+  var contact = (p.status==="crossed" || p.trail_miles>0)
+    ? "<p><strong>Who to contact:</strong> "+esc(p.owner||p.taxpayer||"owner not in county record")+
+      ((p.owner_address||p.taxpayer_address) ? ", "+esc(p.owner_address||p.taxpayer_address) : "")+"</p>"
+    : "";
+  var rows = [
     ["Ownership",OWNERSHIP_LABELS[p.ownership_class]||p.ownership_class],
     ["Owner",p.owner],["Owner address",p.owner_address],
+    ["Taxpayer of record",p.taxpayer],["Taxpayer address",p.taxpayer_address],
     ["County",p.county],["Acres",p.acres],
+    ["Land class",[p.land_class,p.land_class2,p.land_class3].filter(Boolean).join(" / ")||null],
+    ["Estimated market value",money(p.emv_total)],
+    ["EMV land / building", (p.emv_land||p.emv_bldg) ? money(p.emv_land)+" / "+money(p.emv_bldg) : null],
+    ["Total tax",money(p.total_tax)],["Tax year",p.tax_year],
+    ["Last sale", p.sale_date ? p.sale_date+(p.sale_value ? " — "+money(p.sale_value) : "") : null],
+    ["Legal description",p.legal],["Homestead",p.homestead],["Green Acres",p.green_acres],
+    ["City / township",p.city_township],["Plat",p.plat],
+    ["Lot / block", [p.lot,p.block].filter(Boolean).join(" / ")||null],
+    ["Section-township-range",p.plss],["School district",p.school_district],
+    ["Year built",p.year_built],["Dwelling type",p.dwelling_type],
+    ["Finished sq ft",p.finished_sq_ft],["Exemption class",p.exemption_class],
+    ["Delinquent",p.delinquent],
     ["Trail miles on parcel",p.trail_miles],
     ["Status",status],
-    ["Source","MnGeo parcel compilation / Hubbard County — public record"],
-  ]) + popDataLink("parcels-ownership");
+    ["Source",p.source_dataset||"MnGeo parcel compilation / Hubbard County — public record"],
+  ].filter(function(r){ return r[1]!==null && r[1]!==undefined && r[1]!==""; });
+  return popKicker("Parcel ownership")+"<h3>Parcel "+title+"</h3>"+contact+kvTable(rows)
+    + popDataLink("parcels-ownership");
 }
 
 /* Government-owned lands (Paul, Nov 18, 2026): ownership-class
@@ -7965,7 +8000,7 @@ var LAYERS = [
        and LAZY — nothing fetches until first checked. */
     id: "parcels-ownership",
     label: "Parcels — ownership",
-    title: "Crossed + adjoining parcels statewide and the Arrowhead reroute polygon, by ownership class; dashed = trail crosses, agreement unknown; owner name/address published (Nov 10 ruling)",
+    title: "Crossed + adjoining parcels statewide and the Arrowhead reroute polygon, by ownership class; dashed = trail crosses, agreement unknown; owner + taxpayer of record complete (Paul, Dec 29 2026)",
     file: "data/parcels-ownership.geojson",
     onByDefault: false, group: "Land ownership",
     swatch: { kind: "fill", color: "#facc15", border: "#a16207" },
