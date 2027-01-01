@@ -5,21 +5,21 @@
   "source_service": "https://services2.arcgis.com/UfGVyqUm4GHa2zrj/arcgis/rest/services/nct_public/FeatureServer",
   "source_layer_id": 1,
   "source_layer_name": "Point Data - Public",
-  "pulled_utc_date": "2026-11-10",
+  "pulled_utc_date": "2027-01-01",
   "extent_wgs84": {
    "min_lon": -95.6,
-   "max_lon": -94.3,
+   "max_lon": -94.15,
    "min_lat": 46.7,
    "max_lat": 47.35
   },
   "clip_method": "Envelope selection (object-id fetch, chunk-verified); point geometries kept whole",
-  "feature_count": 114,
+  "feature_count": 119,
   "counts_by_type": {
    "Camping": 36,
    "POI": 29,
-   "Parking": 43,
+   "Parking": 47,
    "Shelter": 2,
-   "Water": 4
+   "Water": 5
   },
   "mile_marker_name_hits": [],
   "mile_marker_note": "Names scanned with /mile|marker|MP/i. Raw substring hits are all Camp-/Ramp-/Impoundment-type words; word-boundary hits (genuine mile markers) are listed in mile_marker_name_hits."
@@ -336,24 +336,6 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -95.561539,
-     46.934356
-    ]
-   },
-   "properties": {
-    "name": "Camping",
-    "type": "Camping",
-    "subtype": null,
-    "owner": null,
-    "description": null,
-    "chapter": "LLC"
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
      -94.841169,
      47.155584
     ]
@@ -378,6 +360,24 @@
    },
    "properties": {
     "name": "Campsite",
+    "type": "Camping",
+    "subtype": null,
+    "owner": null,
+    "description": null,
+    "chapter": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.184333,
+     47.045166
+    ]
+   },
+   "properties": {
+    "name": "Crown Lake Campsite",
     "type": "Camping",
     "subtype": null,
     "owner": null,
@@ -1092,8 +1092,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     -95.562641,
-     46.934341
+     -95.546452,
+     46.944014
     ]
    },
    "properties": {
@@ -1524,12 +1524,48 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     -94.110512,
+     47.044488
+    ]
+   },
+   "properties": {
+    "name": "Hwy 200 West Parking Area",
+    "type": "Parking",
+    "subtype": null,
+    "owner": null,
+    "description": null,
+    "chapter": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      -94.731923,
      47.069555
     ]
    },
    "properties": {
     "name": "Hwy 64",
+    "type": "Parking",
+    "subtype": null,
+    "owner": null,
+    "description": null,
+    "chapter": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.215061,
+     47.043759
+    ]
+   },
+   "properties": {
+    "name": "Hwy 84 Parking",
     "type": "Parking",
     "subtype": null,
     "owner": null,
@@ -1607,6 +1643,24 @@
     "owner": null,
     "description": null,
     "chapter": "ITM"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.160717,
+     47.040201
+    ]
+   },
+   "properties": {
+    "name": "Macemon Rd NE",
+    "type": "Parking",
+    "subtype": null,
+    "owner": null,
+    "description": null,
+    "chapter": null
    }
   },
   {
@@ -1786,6 +1840,24 @@
     "subtype": null,
     "owner": null,
     "description": "Plowed in Winter",
+    "chapter": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.250045,
+     47.021671
+    ]
+   },
+   "properties": {
+    "name": "Parking",
+    "type": "Parking",
+    "subtype": null,
+    "owner": null,
+    "description": "Roadside Parking",
     "chapter": null
    }
   },
@@ -2057,6 +2129,24 @@
     "owner": null,
     "description": null,
     "chapter": "ITM"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.109856,
+     47.044453
+    ]
+   },
+   "properties": {
+    "name": "Boy River",
+    "type": "Water",
+    "subtype": null,
+    "owner": null,
+    "description": null,
+    "chapter": null
    }
   },
   {

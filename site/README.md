@@ -299,9 +299,9 @@ run from `../data/points/mile-markers.geojson` (pulled by
 `site/data/chainage.geojson` is built from the site stretches
 copy (a point every 5 chapter miles from the west end). Three tiny parcels
 (of 1,041) were dropped by polygon simplification; they remain in
-the source file. One stretch (CHP-13) is absent from the site copy
-because its source geometry is a single point — see Known data
-notes.
+the source file. All 31 stretches are in the site copy, including Chip-13
+(County 125 through Cass Forest to Highway 84 parking, corrected
+Jan 1 2027 — see Known data notes).
 
 ## Privacy (two opposite rules — read carefully)
 
@@ -371,14 +371,14 @@ Open questions in the underlying data, recorded here so they stay
 visible until the chapter resolves them. Full analysis:
 `../docs/segment-gap-analysis.md` (§§4, 8).
 
-- **CHP-13 has no geometry.** The tracker section CHP-13 (3.5 mi,
-  adopted, mowed in 2026) has **no line** in the official depiction
-  and no usable geometry in the chapter's boundary-point file — its
-  stretch there is a single point where the depicted chain ends,
-  and its terminus pin sits ~2¼ mi beyond the depicted line. The
-  map cannot draw CHP-13 yet; the site copy therefore shows 30 of
-  the 31 stretches. Drawing it waits on the chapter (or a future
-  official depiction) supplying its line.
+- **Chip-13 corrected Jan 1 2027 (Paul).** Chip-13 runs County 125
+  parking through Cass Forest to Highway 84 parking; the Itasca
+  Moraine boundary extends to Highway 84. It was missing because the
+  working extent stopped at -94.30 and the NCTA service attributes
+  the feature east of County 125 to STN. Extent now -94.15;
+  `pull_official_line.py` splits that feature at the Chip-13 end pin
+  (-94.21485, 47.04344), west part ITM. Drawn length 3.55 mi
+  (tracker 3.5, NCT 242.75–246.25), access both ends (State 84).
 - **WEST-9 / WEST-10 disagree between the sources** (analysis item
   D1). In the tracker, WEST-9 runs 3.50 mi with the WEST-10
   "Lake 21 Loop" inside that span; the boundary points leave only

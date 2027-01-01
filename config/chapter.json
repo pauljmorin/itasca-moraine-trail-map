@@ -105,9 +105,9 @@
   "parcels_corridor": "data/parcels/parcels-corridor.geojson"
  },
  "working_extent_wgs84": {
-  "comment": "Chapter working extent (bounding box) used to clip national datasets. Catches the Park Rapids / Itasca State Park / Walker corridor plus some neighbouring chapters' trail, which is wanted for later expansion.",
+  "comment": "Chapter working extent (bounding box) used to clip national datasets. East edge -94.15 (Paul, Jan 1 2027) includes Chip-13 through Cass Forest to the Highway 84 parking (end pin -94.21485, 47.04344); previous -94.30 cut Chip-13 off at County 125. Catches neighbouring chapters' trail, which is wanted for later expansion.",
   "max_lat": 47.35,
-  "max_lon": -94.3,
+  "max_lon": -94.15,
   "min_lat": 46.7,
   "min_lon": -95.6
  }

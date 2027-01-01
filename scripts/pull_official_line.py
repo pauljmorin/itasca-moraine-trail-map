@@ -172,6 +172,38 @@ def length_in_extent_miles(geometry, ext):
     return total
 
 
+# Paul, Jan 1 2027: Chip-13 (County 125 parking through Cass Forest to
+# Highway 84 parking) is Itasca Moraine, although the NCTA service
+# attributes the whole feature east of County 125 to STN. Split that
+# feature at the chapter KMZ "Chip-13 end" pin; west part -> ITM.
+CHIP13_END_PIN = (-94.2148525, 47.0434391)
+
+
+def apply_chip13_chapter_correction(features):
+    out = []
+    for f in features:
+        pts = (f.get("geometry") or {}).get("coordinates") or []
+        if (f.get("properties", {}).get("chapter") != "STN"
+                or f["geometry"]["type"] != "LineString"
+                or not pts or abs(pts[0][0] + 94.2501673) > 0.001):
+            out.append(f)
+            continue
+        i = min(range(len(pts)),
+                key=lambda k: haversine_miles(pts[k], CHIP13_END_PIN))
+        for part, chapter in ((pts[:i + 1], "ITM"), (pts[i:], "STN")):
+            g = json.loads(json.dumps(f))
+            g["geometry"] = {"type": "LineString", "coordinates": part}
+            g["properties"]["chapter"] = chapter
+            g["properties"]["len_miles"] = sum(
+                haversine_miles(a, b) for a, b in zip(part, part[1:]))
+            g["properties"]["chapter_correction"] = (
+                "Split at Chip-13 end / Highway 84 parking "
+                "(-94.2148525, 47.0434391); Paul Jan 1 2027: Chip-13 "
+                "County 125 to Highway 84 is Itasca Moraine.")
+            out.append(g)
+    return out
+
+
 def main():
     config = json.loads(CONFIG_PATH.read_text())
     src = config["data_sources"]["official_trail_line"]
@@ -204,7 +236,8 @@ def main():
     SCRATCH_FULL.write_text(json.dumps(full_fc))
     print(f"Full national line  : {SCRATCH_FULL} (scratch, not in repo)")
 
-    retained = [f for f in features if feature_hits_extent(f.get("geometry"), extent)]
+    retained = apply_chip13_chapter_correction(
+        [f for f in features if feature_hits_extent(f.get("geometry"), extent)])
     miles = sum(length_in_extent_miles(f.get("geometry"), extent) for f in retained)
     print(f"Retained in extent  : {len(retained)}")
     print(f"Miles within extent : {miles:.2f} (geodesic, haversine; segments")
